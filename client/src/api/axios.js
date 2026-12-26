@@ -1,27 +1,45 @@
 import axios from 'axios';
 
+// Create one axios instance so every page uses the same base URL.
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
 });
 
-api.interceptors.request.use((config) => {
+// Add the saved JWT token to every request header.
+api.interceptors.request.use(function (config) {
   const token = localStorage.getItem('carebridge_token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (token) {
+    config.headers.Authorization = 'Bearer ' + token;
+  }
   return config;
 });
 
+// Handle 401 (token expired) and server-not-running errors.
 api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
+  function (response) {
+    return response;
+  },
+  function (error) {
+    if (error.response && error.response.status === 401) {
       localStorage.removeItem('carebridge_token');
       localStorage.removeItem('carebridge_user');
       if (!window.location.pathname.startsWith('/login')) {
         window.location.href = '/login';
       }
+    } else if (!error.response) {
+      // No response means backend is down or URL is wrong.
+      error.response = {
+        status: 0,
+        data: {
+          message:
+            'Cannot reach the CareBridge API at ' +
+            api.defaults.baseURL +
+            '. Make sure the server is running (npm start in server/) and VITE_API_URL in client/.env is correct.',
+        },
+      };
     }
     return Promise.reject(error);
-  },
+  }
 );
 
 export default api;
