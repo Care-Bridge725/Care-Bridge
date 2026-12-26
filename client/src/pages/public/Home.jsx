@@ -27,7 +27,7 @@ export default function Home() {
 
   const specsRequest = useAsync(() => api.get(endpoints.specializations.list), []);
   const doctorsRequest = useAsync(
-    () => api.get(`${endpoints.doctors.list}${buildQuery({ ...filters, page, limit: 8 })}`),
+    () => api.get(`${endpoints.doctors.list}${buildQuery({ ...filters, page, limit: 12 })}`),
     [filters, page]
   );
 

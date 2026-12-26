@@ -37,7 +37,12 @@ export default function DoctorCard({ doctor }) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100 truncate">
-              {name}
+              <Link
+                to={`/doctors/${doctor._id}`}
+                className="hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline transition-colors"
+              >
+                {name}
+              </Link>
             </h2>
             {isVerified && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold">
