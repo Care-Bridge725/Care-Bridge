@@ -1,28 +1,54 @@
-export const buildQuery = (params = {}) => {
-  const query = new URLSearchParams();
-  Object.entries(params).forEach(([key, value]) => {
+// Helper functions for building query strings and reading API list responses.
+
+export function buildQuery(params = {}) {
+  // Convert the filter object into ?key=value&key2=value2
+  let text = '';
+  const keys = Object.keys(params);
+
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    const value = params[key];
+
     if (value !== '' && value !== undefined && value !== null) {
-      query.set(key, String(value));
+      if (text !== '') {
+        text = text + '&';
+      }
+      text = text + key + '=' + encodeURIComponent(String(value));
     }
-  });
-  const text = query.toString();
-  return text ? `?${text}` : '';
-};
+  }
 
-export const unwrapList = (payload) => ({
-  items: Array.isArray(payload?.data) ? payload.data : [],
-  pagination: payload?.pagination || null,
-});
+  if (text !== '') {
+    return '?' + text;
+  }
+  return '';
+}
 
-export const todayISO = () => {
+export function unwrapList(payload) {
+  // Backend sends { success: true, data: [...], pagination: {...} }
+  let items = [];
+  let pagination = null;
+
+  if (payload && payload.data && Array.isArray(payload.data)) {
+    items = payload.data;
+  }
+  if (payload && payload.pagination) {
+    pagination = payload.pagination;
+  }
+
+  return { items: items, pagination: pagination };
+}
+
+export function todayISO() {
   const now = new Date();
   const offset = now.getTimezoneOffset() * 60000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-};
+  const adjusted = new Date(now.getTime() - offset);
+  return adjusted.toISOString().slice(0, 10);
+}
 
-export const addDaysISO = (days, from = new Date()) => {
+export function addDaysISO(days, from = new Date()) {
   const date = new Date(from);
   date.setDate(date.getDate() + days);
   const offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 10);
-};
+  const adjusted = new Date(date.getTime() - offset);
+  return adjusted.toISOString().slice(0, 10);
+}
