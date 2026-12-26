@@ -2,72 +2,111 @@
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-const parts = (dateStr) => dateStr.split('-').map(Number);
-const minutes = (timeStr) => {
-  const [h, m] = timeStr.split(':').map(Number);
+function getDateParts(dateStr) {
+  const arr = dateStr.split('-');
+  const y = Number(arr[0]);
+  const m = Number(arr[1]);
+  const d = Number(arr[2]);
+  return [y, m, d];
+}
+
+function timeToMinutes(timeStr) {
+  const arr = timeStr.split(':');
+  const h = Number(arr[0]);
+  const m = Number(arr[1]);
   return h * 60 + m;
-};
-const toTime = (totalMinutes) => {
+}
+
+function minutesToTime(totalMinutes) {
   const h = Math.floor(totalMinutes / 60) % 24;
   const m = totalMinutes % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-};
+  const hh = String(h).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  return hh + ':' + mm;
+}
 
-export const isValidDateString = (value) => {
-  if (typeof value !== 'string' || !DATE_RE.test(value)) return false;
-  const [y, m, d] = parts(value);
+export function isValidDateString(value) {
+  if (typeof value !== 'string' || !DATE_RE.test(value)) {
+    return false;
+  }
+  const parts = getDateParts(value);
+  const y = parts[0];
+  const m = parts[1];
+  const d = parts[2];
   const date = new Date(y, m - 1, d);
-  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
-};
 
-export const isValidTimeString = (value) =>
-  typeof value === 'string' && TIME_RE.test(value);
+  if (date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d) {
+    return true;
+  }
+  return false;
+}
 
-export const dayOfWeekIndex = (dateStr) => {
-  const [y, m, d] = parts(dateStr);
-  return new Date(y, m - 1, d).getDay();
-};
+export function isValidTimeString(value) {
+  return typeof value === 'string' && TIME_RE.test(value);
+}
 
-export const compareTimes = (a, b) => minutes(a) - minutes(b);
+export function dayOfWeekIndex(dateStr) {
+  const parts = getDateParts(dateStr);
+  return new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+}
 
-export const addMinutes = (timeStr, amount) => toTime(minutes(timeStr) + amount);
+export function compareTimes(a, b) {
+  return timeToMinutes(a) - timeToMinutes(b);
+}
 
-export const buildSlots = (startTime, endTime, durationMinutes) => {
+export function addMinutes(timeStr, amount) {
+  return minutesToTime(timeToMinutes(timeStr) + amount);
+}
+
+// Create slots like 09:00-09:30, 09:30-10:00 until endTime.
+export function buildSlots(startTime, endTime, durationMinutes) {
   const slots = [];
-  let cursor = minutes(startTime);
-  const end = minutes(endTime);
+  let cursor = timeToMinutes(startTime);
+  const end = timeToMinutes(endTime);
+
   while (cursor + durationMinutes <= end) {
-    const start = toTime(cursor);
-    cursor += durationMinutes;
-    slots.push({ startTime: start, endTime: toTime(cursor) });
+    const start = minutesToTime(cursor);
+    cursor = cursor + durationMinutes;
+    const finish = minutesToTime(cursor);
+    slots.push({ startTime: start, endTime: finish });
   }
   return slots;
-};
+}
 
-export const isPastSlot = (dateStr, timeStr, now = new Date()) => {
-  const [y, m, d] = parts(dateStr);
-  const [hh, mm] = timeStr.split(':').map(Number);
-  return new Date(y, m - 1, d, hh, mm).getTime() <= now.getTime();
-};
+export function isPastSlot(dateStr, timeStr, now = new Date()) {
+  const parts = getDateParts(dateStr);
+  const clock = timeStr.split(':');
+  const hh = Number(clock[0]);
+  const mm = Number(clock[1]);
+  const slotDate = new Date(parts[0], parts[1] - 1, parts[2], hh, mm);
+  return slotDate.getTime() <= now.getTime();
+}
 
-export const isWithinBookingWindow = (dateStr, now = new Date(), days = 30) => {
-  const [y, m, d] = parts(dateStr);
-  const target = new Date(y, m - 1, d);
+export function isWithinBookingWindow(dateStr, now = new Date(), days = 30) {
+  const parts = getDateParts(dateStr);
+  const target = new Date(parts[0], parts[1] - 1, parts[2]);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const lastDay = new Date(today);
   lastDay.setDate(lastDay.getDate() + days);
   return target >= today && target <= lastDay;
-};
+}
 
-export const isSameOrAfterDate = (dateStr, now = new Date()) => {
-  const [y, m, d] = parts(dateStr);
-  const target = new Date(y, m - 1, d);
+export function isSameOrAfterDate(dateStr, now = new Date()) {
+  const parts = getDateParts(dateStr);
+  const target = new Date(parts[0], parts[1] - 1, parts[2]);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return target >= today;
-};
+}
 
-export const todayISOString = (now = new Date()) =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+export function todayISOString(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
 
-export const firstOfMonthISOString = (now = new Date()) =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+export function firstOfMonthISOString(now = new Date()) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return y + '-' + m + '-01';
+}
