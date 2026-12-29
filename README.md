@@ -236,6 +236,13 @@ All detail responses use `{ "success": true, "data": { ... } }`. Errors use `{ "
 
 ## Database Schema / ER Diagram
 
+Rendered diagram: [PNG](docs/er-diagram.png) · [SVG](docs/er-diagram.svg)
+
+![CareBridge Database ER Diagram](docs/er-diagram.png)
+
+<details>
+<summary>Mermaid ER source</summary>
+
 ```mermaid
 erDiagram
     USER ||--o| DOCTORPROFILE : "has (role=doctor)"
@@ -350,6 +357,8 @@ erDiagram
     }
 ```
 
+</details>
+
 Key constraints and indexes:
 - Unique indexes: `User.email`, `Specialization.name`, `DoctorProfile.user`, `Availability.doctor`, `Prescription.appointment`, `Review.appointment`.
 - Compound lookup indexes on `Appointment`: `(doctor, date, startTime)` and `(patient, date, startTime)`. Double-booking prevention (BR1/BR2) checks active statuses (`Booked`, `Confirmed`) in `bookingService` so cancelled slots are immediately rebookable.
@@ -459,30 +468,54 @@ cd ../server && node --check seed.js && node --check app.js
 
 ## Screenshots and Demo Video
 
-> **Note:** Screenshot images and the demo video link must be captured from the real running application after deployment — do not replace these placeholders with mockups or unverified links.
+The screenshots below were captured directly from the running React frontend connected to the seeded API (`seed.js -- --fresh`, all fictional data). The exact banner `Educational project. Not for real medical use.` appears on every screen.
 
-Screenshots to include in `docs/screenshots/` and reference here before submission:
+### Public
 
-| Screen | Route / View | What it demonstrates |
+| Screen | Route | Screenshot |
 |---|---|---|
-| Landing / Home | `/` | Banner `Educational project. Not for real medical use.` |
-| Patient registration & login | `/register`, `/login` | Patient/Doctor roles only (`admin` never selectable) |
-| Public doctor directory | `/doctors` | Search by name/specialization/city, filter by specialization/fee, sort (`rating`, `fee_low`, `fee_high`, `experience`), pagination |
-| Doctor public profile & reviews | `/doctors/:id` | Approved doctor detail, slot picker, reviews list, rating summary |
-| Patient dashboard | `/dashboard` (patient) | Upcoming appointments, latest prescriptions, record count, follow-ups |
-| Book appointment & attach records | Booking flow on doctor profile | Available slots only, record selection, fee snapshot |
-| My Appointments (patient) | Patient appointments page | Status + date filters, pagination, cancel (with BR5 notice), shared records |
-| Medical records vault | Patient records page | Upload PDF/JPG/PNG, type filter, title search, delete (BR13 lock explained) |
-| Prescription printable view | Patient prescription view | Clean print layout with medicines table and educational disclaimer |
-| Doctor dashboard | Doctor dashboard | Today's/upcoming appointments, `verificationStatus` notice |
-| Doctor availability & leaves | Doctor availability page | Weekly schedule editor, slot duration (15/20/30), leave add/remove |
-| Doctor appointments | Doctor appointments page | Today / Upcoming / custom Date views, confirm/complete/no-show/cancel-with-reason, write prescription |
-| Doctor prescriptions | Doctor prescriptions page | List and edit prescriptions created by the logged-in doctor |
-| Admin / Super Admin login | `/admin/login` | Dedicated admin portal login |
-| Admin verification queue | `/admin/doctors` | Pending/Rejected/Approved tabs, license viewer, approve / reject with reason |
-| Admin user management | `/admin/users` | Search, role filter, block/unblock controls |
+| Home & doctor discovery (search, filters, pagination) | `/` | ![Home & Doctor Discovery](docs/screenshots/01-home-directory.png) |
+| Registration (Patient / Doctor only) | `/register` | ![Registration](docs/screenshots/02-register.png) |
+| Patient & Doctor login (demo autofill cards) | `/login` | ![Login](docs/screenshots/03-login.png) |
+| Admin / Super Admin portal login | `/admin/login` | ![Admin Login](docs/screenshots/04-admin-login.png) |
+| Public doctor profile (details, slots, reviews) | `/doctors/:id` | ![Doctor Public Profile](docs/screenshots/05-doctor-public-profile.png) |
 
-Demo video (3–5 minutes): _add the YouTube/Google Drive link here after recording._
+### Patient
+
+| Screen | Route | Screenshot |
+|---|---|---|
+| Patient dashboard | `/patient/dashboard` | ![Patient Dashboard](docs/screenshots/06-patient-dashboard.png) |
+| Book appointment (slot picker + fee snapshot) | `/patient/book/:doctorId` | ![Book Appointment](docs/screenshots/07-book-appointment.png) |
+| My appointments (status & date filters, pagination) | `/patient/appointments` | ![My Appointments](docs/screenshots/08-patient-appointments.png) |
+| Appointment detail (shared records & actions) | `/patient/appointments/:id` | ![Appointment Detail](docs/screenshots/09-patient-appointment-detail.png) |
+| Medical records vault | `/patient/records` | ![Medical Records](docs/screenshots/10-medical-records.png) |
+| My prescriptions | `/patient/prescriptions` | ![My Prescriptions](docs/screenshots/11-my-prescriptions.png) |
+| Prescription printable view | `/patient/prescriptions/:id` | ![Prescription Print View](docs/screenshots/12-prescription-print-view.png) |
+| Patient profile | `/patient/profile` | ![Patient Profile](docs/screenshots/13-patient-profile.png) |
+
+### Doctor
+
+| Screen | Route | Screenshot |
+|---|---|---|
+| Doctor dashboard | `/doctor/dashboard` | ![Doctor Dashboard](docs/screenshots/14-doctor-dashboard.png) |
+| Doctor appointments (Today / Upcoming / Date, status filters) | `/doctor/appointments` | ![Doctor Appointments](docs/screenshots/15-doctor-appointments.png) |
+| Appointment detail (confirm / complete / cancel / prescribe) | `/doctor/appointments/:id` | ![Doctor Appointment Detail](docs/screenshots/16-doctor-appointment-detail.png) |
+| Weekly availability, slot duration & leave days | `/doctor/availability` | ![Availability & Leaves](docs/screenshots/17-doctor-availability.png) |
+| Doctor profile & license verification status | `/doctor/profile` | ![Doctor Profile & Verification](docs/screenshots/18-doctor-profile-license.png) |
+| Doctor's written prescriptions | `/doctor/prescriptions` | ![Doctor Prescriptions](docs/screenshots/19-doctor-prescriptions.png) |
+| Write / edit prescription form | `/doctor/prescription/:appointmentId` | ![Edit Prescription](docs/screenshots/20-write-edit-prescription.png) |
+
+### Admin & Super Admin
+
+| Screen | Route | Screenshot |
+|---|---|---|
+| Admin overview (KPIs & status breakdown) | `/admin/dashboard` | ![Admin Overview](docs/screenshots/21-admin-dashboard.png) |
+| User management (search, role filter, block/unblock) | `/admin/users` | ![Manage Users](docs/screenshots/22-admin-users.png) |
+| Doctor verification queue (license review & approve/reject) | `/admin/doctors` | ![Verification Queue](docs/screenshots/23-admin-doctors-verification.png) |
+| All appointments (read-only platform view) | `/admin/appointments` | ![Admin Appointments](docs/screenshots/24-admin-appointments.png) |
+| Specializations management (BR14) | `/admin/specializations` | ![Specializations](docs/screenshots/25-admin-specializations.png) |
+
+Demo video (3–5 minutes): _add the real YouTube/Google Drive link here after recording (pending human screen recording and narration)._
 Required content to show in the recording:
 1. Patient registers/logs in, searches and filters doctors, views slots, books an appointment, attaches a medical record, and views dashboard/records/prescriptions.
 2. **Double booking attempt fails with `409`** — second patient (or same patient on overlapping slot) tries to book the same doctor slot and receives a clear conflict error.
