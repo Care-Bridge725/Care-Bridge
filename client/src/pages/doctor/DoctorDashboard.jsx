@@ -23,12 +23,36 @@ export default function DoctorDashboard() {
   if (loading) return <LoadingSpinner label="Loading dashboard..." />;
   if (error) return <ErrorMessage message={error} onRetry={reload} />;
 
-  // useAsync stores the full Axios response under `data`.
-  const stats = data?.data || data || {};
+  // useAsync stores the Axios response; unwrap response.data (body) then body.data.
+  const stats = data?.data?.data || data?.data || {};
   const today = stats.todayAppointments || stats.today || [];
 
   return (
     <div className="space-y-6">
+      {stats.verificationStatus !== 'Approved' && (
+        <div
+          role="note"
+          className="rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="max-w-2xl">
+            <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+              Manual Verification Pending ({stats.verificationStatus || 'Pending'})
+            </p>
+            <p className="mt-1 text-xs text-amber-800 dark:text-amber-200/90">
+              All doctor details and your medical license are verified manually by an admin. Complete
+              your clinical profile and upload your license document so an admin can review and approve
+              your listing. Your profile is only visible in public search once approved.
+            </p>
+          </div>
+          <Link
+            to="/doctor/profile"
+            className="rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 px-3.5 py-2 text-xs font-semibold"
+          >
+            {!stats.hasProfile ? 'Complete Profile' : 'Profile & License'}
+          </Link>
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-slate-800">Doctor dashboard</h1>

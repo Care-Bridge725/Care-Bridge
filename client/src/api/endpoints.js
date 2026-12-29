@@ -3,12 +3,14 @@ export const endpoints = {
   auth: {
     register: '/auth/register',
     login: '/auth/login',
+    adminLogin: '/auth/admin-login',
     me: '/auth/me',
     changePassword: '/auth/change-password',
   },
   users: {
     profile: '/users/profile',
     avatar: '/users/avatar',
+    me: '/users/me',
   },
   specializations: {
     list: '/specializations',

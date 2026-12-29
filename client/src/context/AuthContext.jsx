@@ -76,6 +76,17 @@ export const AuthProvider = ({ children }) => {
     [persistSession]
   );
 
+  const loginAdmin = useCallback(
+    async (credentials) => {
+      const { data } = await api.post(endpoints.auth.adminLogin, credentials);
+      const nextToken = data?.data?.token || data?.token;
+      const nextUser = data?.data?.user || data?.user;
+      persistSession(nextToken, nextUser);
+      return { token: nextToken, user: nextUser };
+    },
+    [persistSession]
+  );
+
   const register = useCallback(
     async (payload) => {
       const { data } = await api.post(endpoints.auth.register, payload);
@@ -102,13 +113,14 @@ export const AuthProvider = ({ children }) => {
       token,
       loading,
       login,
+      loginAdmin,
       register,
       logout,
       refreshUser,
       updateUser,
       isAuthenticated: Boolean(token && user),
     }),
-    [user, token, loading, login, register, logout, refreshUser, updateUser]
+    [user, token, loading, login, loginAdmin, register, logout, refreshUser, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

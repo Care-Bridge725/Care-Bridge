@@ -133,6 +133,40 @@ export default function EditDoctorProfile() {
         )}
       </div>
 
+      <div
+        role="note"
+        className="rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200 flex items-start gap-3"
+      >
+        <span className="material-symbols-outlined text-[22px] shrink-0 text-amber-600 dark:text-amber-400">
+          verified_user
+        </span>
+        <div className="space-y-1">
+          <p className="font-semibold">Manual Verification by Admin Required</p>
+          <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200/90">
+            All doctor details (qualifications, specialization, experience, clinic, and fees) and your
+            medical license are manually reviewed and verified by an admin before your profile appears in
+            public search. After you update details or upload/replace your license, your profile is queued
+            in the admin verification panel for manual approval.
+          </p>
+          {doctorProfile?.verificationStatus === 'Pending' && (
+            <p className="text-xs font-medium pt-1 text-amber-700 dark:text-amber-300">
+              Current status: Pending manual verification. Please ensure your clinical details and license
+              document are uploaded.
+            </p>
+          )}
+          {doctorProfile?.verificationStatus === 'Approved' && (
+            <p className="text-xs font-medium pt-1 text-emerald-700 dark:text-emerald-300">
+              Current status: Verified &amp; approved
+              {doctorProfile.verifiedBy?.name ? ` by ${doctorProfile.verifiedBy.name}` : ' by Admin'}
+              {doctorProfile.verifiedAt
+                ? ` on ${new Date(doctorProfile.verifiedAt).toLocaleDateString()}`
+                : ''}
+              .
+            </p>
+          )}
+        </div>
+      </div>
+
       {doctorProfile?.verificationStatus === 'Rejected' && doctorProfile.rejectionReason && (
         <div
           role="alert"

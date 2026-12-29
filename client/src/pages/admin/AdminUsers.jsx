@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import api from '../../api/axios.js';
 import { endpoints } from '../../api/endpoints.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { apiMessage, useAsync } from '../../hooks/useApi.js';
 import { buildQuery, unwrapList } from '../../utils/query.js';
@@ -12,7 +13,21 @@ import Pagination from '../../components/common/Pagination.jsx';
 import ConfirmDialog from '../../components/common/ConfirmDialog.jsx';
 import SearchFilterBar from '../../components/common/SearchFilterBar.jsx';
 
+const ROLE_FILTERS = [
+  { value: '', label: 'All Roles' },
+  { value: 'patient', label: 'Patient' },
+  { value: 'doctor', label: 'Doctor' },
+  { value: 'admin', label: 'Admin' },
+  { value: 'superadmin', label: 'Super Admin' },
+];
+
+const formatRole = (role) => {
+  if (role === 'superadmin') return 'Super Admin';
+  return role ? role.charAt(0).toUpperCase() + role.slice(1) : '';
+};
+
 export default function AdminUsers() {
+  const { user: currentUser } = useAuth();
   const { showToast } = useToast();
   const [q, setQ] = useState('');
   const [role, setRole] = useState('');
@@ -55,6 +70,9 @@ export default function AdminUsers() {
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Search registered users, filter by role, and block or unblock accounts.
+          {currentUser?.role === 'superadmin'
+            ? ' As Super Admin, you can also block or unblock admin accounts.'
+            : ' Only a Super Admin can block admin accounts.'}
         </p>
       </div>
 
@@ -67,21 +85,21 @@ export default function AdminUsers() {
         placeholder="Search by user name or email..."
       >
         <div className="flex flex-wrap gap-2">
-          {['', 'patient', 'doctor', 'admin'].map((r) => (
+          {ROLE_FILTERS.map((item) => (
             <button
-              key={r || 'all'}
+              key={item.value || 'all'}
               type="button"
               onClick={() => {
-                setRole(r);
+                setRole(item.value);
                 setPage(1);
               }}
-              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold capitalize ${
-                role === r
+              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${
+                role === item.value
                   ? 'border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                   : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
               }`}
             >
-              {r || 'All Roles'}
+              {item.label}
             </button>
           ))}
         </div>
@@ -112,8 +130,8 @@ export default function AdminUsers() {
                     {u.name}
                   </td>
                   <td className="px-4 py-3 text-slate-600 dark:text-slate-400">{u.email}</td>
-                  <td className="px-4 py-3 capitalize text-slate-700 dark:text-slate-300">
-                    {u.role}
+                  <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
+                    {formatRole(u.role)}
                   </td>
                   <td className="px-4 py-3">
                     <span
@@ -127,7 +145,8 @@ export default function AdminUsers() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {u.role !== 'admin' && (
+                    {u.role !== 'superadmin' &&
+                    (u.role !== 'admin' || currentUser?.role === 'superadmin') ? (
                       <button
                         type="button"
                         onClick={() => setTargetUser(u)}
@@ -139,6 +158,8 @@ export default function AdminUsers() {
                       >
                         {u.isBlocked ? 'Unblock' : 'Block'}
                       </button>
+                    ) : (
+                      <span className="text-xs text-slate-400">Protected</span>
                     )}
                   </td>
                 </tr>

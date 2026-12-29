@@ -1,5 +1,6 @@
 // Developer A - Profile, Avatar upload/delete, Patient medical profile fields, and Change Password
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../api/axios.js';
 import { endpoints } from '../api/endpoints.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -12,8 +13,9 @@ const BLOOD_GROUPS = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const GENDERS = ['', 'Male', 'Female', 'Other'];
 
 export default function Profile() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logout } = useAuth();
   const { showToast } = useToast();
+  const navigate = useNavigate();
 
   const [profile, setProfile] = useState({
     name: '',
@@ -34,6 +36,9 @@ export default function Profile() {
   const [savingAvatar, setSavingAvatar] = useState(false);
   const [confirmRemoveAvatar, setConfirmRemoveAvatar] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -138,6 +143,31 @@ export default function Profile() {
       setSavingPassword(false);
     }
   };
+
+  const handleDeleteAccount = async () => {
+    if (!deletePassword) {
+      showToast('Enter your password to confirm account deletion', 'error');
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      await api.delete(endpoints.users.me, {
+        data: { password: deletePassword },
+      });
+      setConfirmDeleteAccount(false);
+      setDeletePassword('');
+      logout();
+      showToast('Your account has been permanently deleted', 'success');
+      navigate('/', { replace: true });
+    } catch (err) {
+      showToast(apiMessage(err), 'error');
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
+  const canDeleteAccount =
+    user?.role === ROLES.PATIENT || user?.role === ROLES.DOCTOR;
 
   const inputClass =
     'w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#090d16] px-3 py-2 text-sm text-slate-900 dark:text-slate-100';
@@ -385,6 +415,33 @@ export default function Profile() {
         </button>
       </form>
 
+      {canDeleteAccount && (
+        <section className="bg-rose-50/50 dark:bg-rose-500/5 border border-rose-300 dark:border-rose-500/30 rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="max-w-xl space-y-1">
+            <h2 className="font-display text-lg font-semibold text-rose-700 dark:text-rose-400">
+              Delete Account
+            </h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Permanently delete your CareBridge account and associated personal data.
+              {user?.role === ROLES.DOCTOR
+                ? ' This removes your doctor profile, medical license document, and availability.'
+                : ' This removes your medical records and reviews.'}{' '}
+              You will be signed out immediately and will no longer be able to log in with this email.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setDeletePassword('');
+              setConfirmDeleteAccount(true);
+            }}
+            className="px-5 py-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors shrink-0"
+          >
+            Delete Account
+          </button>
+        </section>
+      )}
+
       <ConfirmDialog
         open={confirmRemoveAvatar}
         title="Remove profile photo?"
@@ -394,6 +451,35 @@ export default function Profile() {
         onConfirm={handleAvatarDelete}
         onCancel={() => setConfirmRemoveAvatar(false)}
       />
+
+      <ConfirmDialog
+        open={confirmDeleteAccount}
+        title="Permanently delete your account?"
+        message={`Enter your password to confirm. This action cannot be undone.${
+          user?.role === ROLES.DOCTOR
+            ? ' Your doctor profile and license will be removed from CareBridge.'
+            : ''
+        }`}
+        confirmLabel="Delete My Account"
+        danger
+        busy={deletingAccount}
+        confirmDisabled={!deletePassword}
+        onConfirm={handleDeleteAccount}
+        onCancel={() => {
+          if (!deletingAccount) {
+            setConfirmDeleteAccount(false);
+            setDeletePassword('');
+          }
+        }}
+      >
+        <input
+          type="password"
+          value={deletePassword}
+          onChange={(e) => setDeletePassword(e.target.value)}
+          placeholder="Enter your password"
+          className="mt-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+        />
+      </ConfirmDialog>
     </div>
   );
 }

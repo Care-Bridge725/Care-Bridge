@@ -81,8 +81,24 @@ export default function AdminDoctors() {
           Doctor Verification Queue
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Inspect medical license documents and approve or reject clinician onboarding.
+          Manually review doctor details and medical licenses, then approve or reject clinician onboarding.
         </p>
+      </div>
+
+      <div className="rounded-xl border border-cyan-200 dark:border-cyan-500/30 bg-cyan-50/70 dark:bg-cyan-500/10 p-4 flex items-start gap-3">
+        <span className="material-symbols-outlined text-cyan-700 dark:text-cyan-400 text-[22px]">
+          policy
+        </span>
+        <div className="text-xs text-cyan-900 dark:text-cyan-100 leading-relaxed">
+          <p className="font-semibold text-sm mb-1">Manual Verification Policy</p>
+          <p>
+            Every new doctor registration, profile edit, and license upload is placed in this queue with status{' '}
+            <strong>Pending</strong>. Admins and the super admin must open and inspect the medical license,
+            cross-check qualification and clinic details, and click <strong>Approve</strong> before a doctor
+            appears in public search and can receive bookings. Click <strong>Reject</strong> with a clear
+            reason if details or the license document do not match.
+          </p>
+        </div>
       </div>
 
       {/* Status Filter Tabs */}
@@ -143,6 +159,15 @@ export default function AdminDoctors() {
                 {doctor.rejectionReason && (
                   <p className="text-xs text-rose-600 dark:text-rose-400">
                     Rejection reason: {doctor.rejectionReason}
+                  </p>
+                )}
+                {doctor.verifiedBy && doctor.verificationStatus !== 'Pending' && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Manually reviewed by {doctor.verifiedBy.name || 'Admin'}
+                    {doctor.verifiedBy.role === 'superadmin' ? ' (Super Admin)' : ''}
+                    {doctor.verifiedAt
+                      ? ` on ${new Date(doctor.verifiedAt).toLocaleDateString()}`
+                      : ''}
                   </p>
                 )}
               </div>

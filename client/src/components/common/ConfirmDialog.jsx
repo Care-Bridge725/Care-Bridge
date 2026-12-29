@@ -7,6 +7,7 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
   busy = false,
+  confirmDisabled = false,
   danger = true,
   children,
 }) {
@@ -30,7 +31,7 @@ export default function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             className={`rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${
               danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-brand-600 hover:bg-brand-700'
             }`}
