@@ -24,26 +24,33 @@ export default function StatusActions({ appointment, role, onChanged }) {
   const canConfirm = isDoctor && status === 'Booked';
   const canComplete = isDoctor && status === 'Confirmed';
   const canNoShow = isDoctor && status === 'Confirmed';
-  const canCancel = isDoctor
-    ? ['Booked', 'Confirmed'].includes(status)
-    : ['Booked', 'Confirmed'].includes(status);
+  const canCancel = ['Booked', 'Confirmed'].includes(status);
 
   if (!canConfirm && !canComplete && !canNoShow && !canCancel) return null;
 
+  const closeDialog = () => {
+    if (busy) return;
+    setAction(null);
+    setReason('');
+  };
+
   const submit = async () => {
     if (!action) return;
-    if (action === 'cancel' && !reason.trim()) {
+    // BR5: a reason is mandatory for doctor cancellation and optional for patient cancellation.
+    if (action === 'cancel' && isDoctor && !reason.trim()) {
       showToast('A cancellation reason is required', 'error');
       return;
     }
     setBusy(true);
     try {
       const url = endpoints.appointments[action](appointment._id);
-      await api.patch(url, action === 'cancel' ? { reason: reason.trim() } : {});
+      const body =
+        action === 'cancel' && reason.trim() ? { reason: reason.trim() } : {};
+      await api.patch(url, body);
       showToast(`${ACTION_LABELS[action]} done`, 'success');
       setAction(null);
       setReason('');
-      onChanged?.();
+      await onChanged?.();
     } catch (error) {
       showToast(apiMessage(error), 'error');
     } finally {
@@ -78,25 +85,28 @@ export default function StatusActions({ appointment, role, onChanged }) {
         title={action ? ACTION_LABELS[action] : ''}
         message={
           action === 'cancel'
-            ? 'Please provide a reason. This action cannot be undone.'
+            ? isDoctor
+              ? 'Please provide a reason for cancelling. This action cannot be undone.'
+              : 'You can cancel at least 2 hours before the appointment start time. This action cannot be undone.'
             : 'This will update the appointment status. Continue?'
         }
         confirmLabel={action ? ACTION_LABELS[action] : 'Confirm'}
+        danger={action === 'cancel'}
         busy={busy}
-        onCancel={() => {
-          setAction(null);
-          setReason('');
-        }}
+        onCancel={closeDialog}
         onConfirm={submit}
       >
         {action === 'cancel' && (
-          <textarea
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-            rows={3}
-            placeholder="Cancellation reason"
-            className="mt-3 w-full rounded-lg border border-slate-300 p-2 text-sm"
-          />
+          <div>
+            <textarea
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+              rows={3}
+              placeholder={isDoctor ? 'Cancellation reason (required)' : 'Cancellation reason (optional)'}
+              className="mt-3 w-full rounded-lg border border-slate-300 p-2 text-sm"
+            />
+            {!isDoctor && <p className="mt-1 text-xs text-slate-500">Reason is optional for patients.</p>}
+          </div>
         )}
       </ConfirmDialog>
     </div>

@@ -3,12 +3,13 @@
 //   POST /api/appointments  body { doctor, date, startTime, endTime, reason, records: [ids] }
 //   doctor is the DoctorProfile id from the public route.
 // Dev A may pass their own SlotPicker component through the `SlotPickerComponent` prop.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import api from '../../api/axios.js';
 import { endpoints } from '../../api/endpoints.js';
 import { apiMessage, useAsync } from '../../hooks/useApi.js';
 import { useToast } from '../../context/ToastContext.jsx';
-import { addDaysISO, todayISO } from '../../utils/query.js';
+import { addDaysISO, todayISO, unwrapList } from '../../utils/query.js';
 import LoadingSpinner from '../common/LoadingSpinner.jsx';
 import EmptyState from '../common/EmptyState.jsx';
 import ErrorMessage from '../common/ErrorMessage.jsx';
@@ -46,11 +47,14 @@ function DefaultSlotGrid({ slots, selectedSlot, onSelectSlot }) {
 
 export default function BookingForm({ doctorId, onBooked, SlotPickerComponent }) {
   const { showToast } = useToast();
-  const [date, setDate] = useState(todayISO());
-  const [selectedSlot, setSelectedSlot] = useState(null);
+  const location = useLocation();
+  const initialDate = location.state?.date || todayISO();
+  const [date, setDate] = useState(initialDate);
+  const [selectedSlot, setSelectedSlot] = useState(location.state?.selectedSlot || null);
   const [reason, setReason] = useState('');
   const [selectedRecords, setSelectedRecords] = useState([]);
   const [busy, setBusy] = useState(false);
+  const prevDateRef = useRef(date);
 
   const slotsRequest = useAsync(
     () => api.get(endpoints.doctors.slots(doctorId, date)),
@@ -62,7 +66,10 @@ export default function BookingForm({ doctorId, onBooked, SlotPickerComponent })
   );
 
   useEffect(() => {
-    setSelectedSlot(null);
+    if (prevDateRef.current !== date) {
+      prevDateRef.current = date;
+      setSelectedSlot(null);
+    }
   }, [date]);
 
   const submit = async (event) => {
@@ -151,13 +158,19 @@ export default function BookingForm({ doctorId, onBooked, SlotPickerComponent })
             <ErrorMessage message={recordsRequest.error} onRetry={recordsRequest.reload} />
           ) : (
             <RecordAttachChecklist
-              records={recordsRequest.data?.data || []}
+              records={unwrapList(recordsRequest.data).items}
               selectedIds={selectedRecords}
               onChange={setSelectedRecords}
             />
           )}
         </div>
       </section>
+
+      {selectedSlot && (
+        <p className="text-sm font-medium text-brand-700">
+          Selected slot: {date} at {selectedSlot.startTime} - {selectedSlot.endTime}
+        </p>
+      )}
 
       <button
         type="submit"
