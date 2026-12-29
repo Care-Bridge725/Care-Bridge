@@ -24,18 +24,46 @@ export function buildQuery(params = {}) {
 }
 
 export function unwrapList(payload) {
-  // Backend sends { success: true, data: [...], pagination: {...} }
+  // Accept an Axios response ({ data: { success, data: [...], pagination } }),
+  // the API body itself ({ success, data: [...], pagination }), or a bare array.
+  let body = payload;
+  if (
+    body &&
+    !Array.isArray(body) &&
+    body.data &&
+    typeof body.data === 'object' &&
+    !Array.isArray(body.data) &&
+    ('success' in body.data || Array.isArray(body.data.data))
+  ) {
+    body = body.data;
+  }
+
   let items = [];
   let pagination = null;
 
-  if (payload && payload.data && Array.isArray(payload.data)) {
-    items = payload.data;
+  if (Array.isArray(body)) {
+    items = body;
+  } else if (body && Array.isArray(body.data)) {
+    items = body.data;
   }
-  if (payload && payload.pagination) {
-    pagination = payload.pagination;
+  if (body && !Array.isArray(body) && body.pagination) {
+    pagination = body.pagination;
   }
 
   return { items: items, pagination: pagination };
+}
+
+// Unwrap the payload from useAsync's Axios response or a raw API body, preserving null payloads.
+export function unwrapPayload(response) {
+  if (!response) return null;
+  const body =
+    response.data &&
+    typeof response.data === 'object' &&
+    !Array.isArray(response.data) &&
+    'success' in response.data
+      ? response.data
+      : response;
+  return body && 'data' in body ? body.data : body;
 }
 
 export function todayISO() {
