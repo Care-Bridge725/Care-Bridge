@@ -1,4 +1,4 @@
-import { body, param, query } from 'express-validator';
+﻿import { body, param, query } from 'express-validator';
 import { ROLES } from '../utils/constants.js';
 
 export const userValidators = {
@@ -22,5 +22,8 @@ export const userValidators = {
   updateStatus: [
     param('id').isMongoId().withMessage('Invalid user id'),
     body('isBlocked').isBoolean().withMessage('isBlocked must be a boolean'),
+  ],
+  deleteMe: [
+    body('password').isString().notEmpty().withMessage('Password is required'),
   ],
 };
