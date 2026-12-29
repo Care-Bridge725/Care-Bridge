@@ -6,16 +6,23 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
+// Trust the first reverse proxy hop (Render/Railway) so express-rate-limit keys on the real client IP.
+app.set('trust proxy', 1);
+
 app.use(helmet());
-const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 const isLocalDevOrigin = (origin) =>
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow the configured client origin and any local dev port (5173, 5174, ...).
-      callback(null, !origin || origin === allowedOrigin || isLocalDevOrigin(origin));
+      // Allow configured CLIENT_URL origins (comma-separated) and any local dev port.
+      const normalized = origin ? origin.replace(/\/+$/, '') : '';
+      callback(null, !origin || allowedOrigins.includes(normalized) || isLocalDevOrigin(origin));
     },
     credentials: true,
   }),
