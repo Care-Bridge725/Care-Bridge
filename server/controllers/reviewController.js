@@ -52,6 +52,21 @@ export const create = asyncHandler(async (req, res) => {
   return sendSuccess(res, review, 'Review submitted', 201);
 });
 
+// Fetch a patient's review for one appointment (involved patient or doctor). Returns data: null when none exists.
+export const getForAppointment = asyncHandler(async (req, res) => {
+  const appointment = await Appointment.findById(req.params.id).populate('doctor', 'user');
+  if (!appointment) throw new AppError('Appointment not found', 404);
+
+  const isPatient = appointment.patient.toString() === req.user._id.toString();
+  const isDoctor = appointment.doctor?.user?.toString() === req.user._id.toString();
+  if (!isPatient && !isDoctor) {
+    throw new AppError('You are not involved in this appointment', 403);
+  }
+
+  const review = await Review.findOne({ appointment: appointment._id }).populate('patient', 'name');
+  return sendSuccess(res, review || null);
+});
+
 export const update = asyncHandler(async (req, res) => {
   const review = await Review.findById(req.params.id);
   if (!review) throw new AppError('Review not found', 404);
