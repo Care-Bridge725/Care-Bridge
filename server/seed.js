@@ -247,7 +247,8 @@ const seed = async () => {
       bio: `${item.name} is a fictional ${specializationNames[item.spec].toLowerCase()} with ${item.exp} years of experience, created for this educational project.`,
       languages: languagesList[index % languagesList.length],
       license: {
-        url: `https://example.com/licenses/${index + 1}`,
+        url: 'https://pdfobject.com/pdf/sample.pdf',
+        resourceType: 'raw',
         publicId: `seed/licenses/${index + 1}`,
       },
       verificationStatus: VERIFICATION_STATUS.APPROVED,
@@ -319,7 +320,8 @@ const seed = async () => {
       bio: 'Fictional pending doctor awaiting admin verification.',
       languages: ['English', 'Hindi'],
       license: {
-        url: `https://example.com/licenses/pending-${index + 1}`,
+        url: 'https://pdfobject.com/pdf/sample.pdf',
+        resourceType: 'raw',
         publicId: `seed/licenses/pending-${index + 1}`,
       },
       verificationStatus: VERIFICATION_STATUS.PENDING,
@@ -352,7 +354,8 @@ const seed = async () => {
       bio: 'Fictional rejected doctor profile for admin review testing.',
       languages: ['English'],
       license: {
-        url: `https://example.com/licenses/rejected-${index + 1}`,
+        url: 'https://pdfobject.com/pdf/sample.pdf',
+        resourceType: 'raw',
         publicId: `seed/licenses/rejected-${index + 1}`,
       },
       verificationStatus: VERIFICATION_STATUS.REJECTED,
@@ -588,6 +591,38 @@ const seed = async () => {
       cancelReason: 'Schedule conflict',
     },
     ...todayAppointment,
+    // Past Confirmed appointments so lifecycle demos (complete / no-show) and API collections
+    // can exercise BR6 at any wall-clock time without waiting for a slot to pass.
+    {
+      patient: patients[0]._id,
+      doctor: doctors[0]._id,
+      date: workingDateAt(-1),
+      startTime: '11:00',
+      endTime: '11:30',
+      reason: 'Past confirmed visit (no-show demo)',
+      status: APPOINTMENT_STATUS.CONFIRMED,
+      fee: doctors[0].fee,
+    },
+    {
+      patient: patients[1]._id,
+      doctor: doctors[0]._id,
+      date: workingDateAt(-1),
+      startTime: '11:30',
+      endTime: '12:00',
+      reason: 'Past confirmed visit (complete demo)',
+      status: APPOINTMENT_STATUS.CONFIRMED,
+      fee: doctors[0].fee,
+    },
+    {
+      patient: patients[0]._id,
+      doctor: doctors[0]._id,
+      date: workingDateAt(-1),
+      startTime: '12:00',
+      endTime: '12:30',
+      reason: 'Past confirmed visit (prescription and review demo)',
+      status: APPOINTMENT_STATUS.CONFIRMED,
+      fee: doctors[0].fee,
+    },
   ];
 
   const usedAppointmentKeys = new Set();
