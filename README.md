@@ -2,7 +2,7 @@
 
 CareBridge is a full-stack **MERN (MongoDB, Express, React, Node.js)** healthcare platform that connects patients with verified doctors. Patients can discover specialists, book appointments, manage medical records, prescriptions, and reviews. Doctors get a complete clinical profile, license upload, and availability workspace. **Admins and Super Admins** oversee platform trust and safety through **manual doctor and license verification**.
 
-> **Educational / portfolio project only.** All doctors, patients, medical records, and prescriptions are fictional sample data. This application is not for real medical use.
+> **Educational project. Not for real medical use.** All doctors, patients, medical records, and prescriptions are fictional sample data.
 
 ---
 
@@ -28,11 +28,23 @@ CareBridge is a full-stack **MERN (MongoDB, Express, React, Node.js)** healthcar
 ## Repository Layout
 
 ```text
-client/       Vite + React + Tailwind CSS frontend
-server/       Express + MongoDB/Mongoose REST API
-postman/      Postman collection with positive and negative API tests
-requirments/  Original project requirement references
+client/          Vite + React + Tailwind CSS frontend (includes vercel.json SPA rewrite)
+server/          Express + MongoDB/Mongoose REST API, models, controllers, validators, seed.js
+postman/         Full Postman collection, environment file, and upload fixtures
+CareBridge - MERN Group Project Assignment (Healthcare).md   Original assignment specification
 ```
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, React Router v7, Axios, Context API, Tailwind CSS, Vite |
+| Backend | Node.js (>= 18), Express 4 (MVC + service layer + middleware) |
+| Database | MongoDB with Mongoose 8 |
+| Auth & Security | bcryptjs, JWT (`jsonwebtoken`), Helmet, CORS, `express-rate-limit` on auth routes |
+| File uploads | Multer (memory storage, MIME + size validation) → Cloudinary |
+| Validation | `express-validator` on body, params, and query |
+| API testing | Postman / Newman collection (positive + negative tests) |
 
 ---
 
@@ -62,7 +74,8 @@ cp client/.env.example client/.env
 | `MONGO_URI` | MongoDB connection string |
 | `JWT_SECRET` | Long random secret used to sign tokens |
 | `JWT_EXPIRE` | Token lifetime, e.g. `7d` |
-| `CLIENT_URL` | Frontend URL used by CORS, default `http://localhost:5173` |
+| `CLIENT_URL` | Frontend origin(s) allowed by CORS, default `http://localhost:5173` (comma-separated for multiple origins) |
+| `TZ` | Server timezone for date/slot rules (recommended `Asia/Kolkata`, especially on UTC hosts like Render) |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name for record/license uploads |
 | `CLOUDINARY_API_KEY` | Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret |
@@ -168,9 +181,11 @@ All list responses use:
 {
   "success": true,
   "data": [],
-  "pagination": { "page": 1, "limit": 10, "total": 0, "totalPages": 0 }
+  "pagination": { "page": 1, "limit": 10, "total": 42, "totalPages": 5, "hasNext": true, "hasPrev": false }
 }
 ```
+
+Use `pagination.hasNext` and `pagination.hasPrev` to drive Next/Previous buttons (`page` starts at 1, `limit` is capped at 50).
 
 All detail responses use `{ "success": true, "data": { ... } }`. Errors use `{ "success": false, "message": "..." }`.
 
@@ -204,9 +219,9 @@ All detail responses use `{ "success": true, "data": { ... } }`. Errors use `{ "
 - `POST /api/appointments` (Patient) — `doctor` is the **DoctorProfile id**, not the User id. Only `Approved`, non-blocked doctors can be booked.
 - `GET /api/appointments/my` (Patient), `GET /api/appointments/doctor` (Doctor), `GET /api/appointments/:id` (involved parties).
 - `PATCH /api/appointments/:id/cancel | confirm | complete | no-show | share-records` with business-rule validation.
-- `POST /api/appointments/:id/prescription` (appointment doctor), `GET /api/prescriptions/my` (patient), `GET /api/prescriptions/:id`.
-- `POST /api/records` (Patient, multipart), `GET /api/records/my`, `GET /api/records/:id`, `DELETE /api/records/:id`.
-- `GET /api/doctors/:id/reviews` (public), `POST /api/appointments/:id/review`, `PUT /api/reviews/:id`, `DELETE /api/reviews/:id` (author, Admin, or Super Admin).
+- `POST /api/appointments/:id/prescription` (appointment doctor, only when `Completed`), `GET /api/appointments/:id/prescription` (involved patient/doctor; `data: null` if none yet), `GET /api/prescriptions/my` (Patient or Doctor — each sees their own), `GET /api/prescriptions/:id` (involved patient/doctor), `PUT /api/prescriptions/:id` (creator doctor).
+- `POST /api/records` (Patient, multipart field `file`), `GET /api/records/my`, `GET /api/records/:id` (owner patient, or doctor only if attached to their appointment — BR8), `DELETE /api/records/:id` (owner patient, blocked with `409` while attached to an active appointment — BR13).
+- `GET /api/doctors/:id/reviews` (public, includes `ratingAverage` and `ratingCount`), `POST /api/appointments/:id/review` (owner patient, `Completed` only), `GET /api/appointments/:id/review` (involved patient/doctor; `data: null` if none), `PUT /api/reviews/:id` (author), `DELETE /api/reviews/:id` (author, Admin, or Super Admin).
 - `GET /api/dashboard/patient` and `GET /api/dashboard/doctor` — live database-backed statistics plus `verificationStatus`.
 
 ### Business Rules Highlights
@@ -219,13 +234,214 @@ All detail responses use `{ "success": true, "data": { ... } }`. Errors use `{ "
 
 ---
 
+## Database Schema / ER Diagram
+
+```mermaid
+erDiagram
+    USER ||--o| DOCTORPROFILE : "has (role=doctor)"
+    USER ||--o{ APPOINTMENT : "books (patient)"
+    USER ||--o{ MEDICALRECORD : "owns"
+    USER ||--o{ PRESCRIPTION : "receives"
+    USER ||--o{ REVIEW : "writes"
+    USER ||--o{ DOCTORPROFILE : "verifies (verifiedBy)"
+
+    SPECIALIZATION ||--o{ DOCTORPROFILE : "categorizes"
+    DOCTORPROFILE ||--|| AVAILABILITY : "has schedule"
+    DOCTORPROFILE ||--o{ APPOINTMENT : "receives (doctor ref)"
+    DOCTORPROFILE ||--o{ PRESCRIPTION : "issues"
+    DOCTORPROFILE ||--o{ REVIEW : "rated by"
+
+    APPOINTMENT }o--o{ MEDICALRECORD : "sharedRecords (BR8)"
+    APPOINTMENT ||--o| PRESCRIPTION : "appointment (unique, BR7)"
+    APPOINTMENT ||--o| REVIEW : "appointment (unique, BR9)"
+
+    USER {
+        ObjectId _id PK
+        string name
+        string email UK
+        string password "bcrypt hash, select:false"
+        string role "patient | doctor | admin | superadmin"
+        boolean isBlocked
+        string phone
+        object avatar "url, publicId"
+        date dateOfBirth
+        string gender
+        string bloodGroup
+        string allergies
+        object emergencyContact "name, phone"
+    }
+
+    SPECIALIZATION {
+        ObjectId _id PK
+        string name UK
+        string description
+    }
+
+    DOCTORPROFILE {
+        ObjectId _id PK
+        ObjectId user FK "unique -> User"
+        ObjectId specialization FK "-> Specialization"
+        string qualification
+        number experienceYears
+        number fee
+        string clinicName
+        string city
+        string bio
+        string[] languages
+        object license "url, publicId, resourceType"
+        string verificationStatus "Pending | Approved | Rejected"
+        string rejectionReason
+        ObjectId verifiedBy FK "-> User"
+        date verifiedAt
+        number ratingAverage
+        number ratingCount
+    }
+
+    AVAILABILITY {
+        ObjectId _id PK
+        ObjectId doctor FK "unique -> DoctorProfile"
+        number slotDuration "15 | 20 | 30"
+        object[] weeklySchedule "7 entries: day, isWorking, startTime, endTime"
+        object[] leaves "date, reason"
+    }
+
+    APPOINTMENT {
+        ObjectId _id PK
+        ObjectId patient FK "-> User"
+        ObjectId doctor FK "-> DoctorProfile"
+        string date "YYYY-MM-DD"
+        string startTime "HH:mm"
+        string endTime "HH:mm"
+        string reason
+        string status "Booked | Confirmed | Completed | Cancelled | NoShow"
+        number fee "snapshot at booking (BR12)"
+        ObjectId cancelledBy FK "-> User"
+        string cancelReason
+        ObjectId[] sharedRecords FK "-> MedicalRecord (BR8)"
+    }
+
+    MEDICALRECORD {
+        ObjectId _id PK
+        ObjectId patient FK "-> User"
+        string title
+        string type "Lab Report | X-Ray | Scan | Prescription | Other"
+        string recordDate
+        object file "url, publicId, resourceType, originalName"
+    }
+
+    PRESCRIPTION {
+        ObjectId _id PK
+        ObjectId appointment FK "unique -> Appointment"
+        ObjectId patient FK "-> User"
+        ObjectId doctor FK "-> DoctorProfile"
+        string diagnosis
+        object[] medicines "name, dosage, frequency, duration"
+        string advice
+        string followUpDate
+    }
+
+    REVIEW {
+        ObjectId _id PK
+        ObjectId appointment FK "unique -> Appointment"
+        ObjectId patient FK "-> User"
+        ObjectId doctor FK "-> DoctorProfile"
+        number rating "1..5"
+        string comment
+    }
+```
+
+Key constraints and indexes:
+- Unique indexes: `User.email`, `Specialization.name`, `DoctorProfile.user`, `Availability.doctor`, `Prescription.appointment`, `Review.appointment`.
+- Compound lookup indexes on `Appointment`: `(doctor, date, startTime)` and `(patient, date, startTime)`. Double-booking prevention (BR1/BR2) checks active statuses (`Booked`, `Confirmed`) in `bookingService` so cancelled slots are immediately rebookable.
+- Embedded subdocuments: `Availability.weeklySchedule` (7 day entries) and `Availability.leaves` (leave `_id` is the subdocument id used by `DELETE /availability/leaves/:leaveId`), `User.avatar`, `DoctorProfile.license`, and `MedicalRecord.file` (Cloudinary metadata).
+
+---
+
+## Deployment (MongoDB Atlas + Render + Vercel)
+
+### 1. MongoDB Atlas
+1. Create a free M0 cluster, create a database user, and allow network access from `0.0.0.0/0` (Render outbound IPs are dynamic on free plans).
+2. Copy the SRV connection string and run the seed script once against it:
+
+```bash
+cd server
+# On Windows PowerShell: $env:MONGO_URI="mongodb+srv://..." ; npm run seed -- --fresh
+MONGO_URI="mongodb+srv://<user>:<password>@<cluster>.mongodb.net/carebridge?retryWrites=true&w=majority" npm run seed -- --fresh
+```
+
+### 2. Backend on Render (Web Service)
+| Setting | Value |
+|---|---|
+| Root Directory | `server` |
+| Runtime | `Node` (>= 18) |
+| Build Command | `npm install` |
+| Start Command | `npm start` |
+| Health Check Path | `/api/health` |
+
+Environment variables on Render: `MONGO_URI`, `JWT_SECRET` (long random value), `JWT_EXPIRE` (`7d`), `CLIENT_URL` (your Vercel URL, e.g. `https://your-app.vercel.app` — multiple origins can be comma-separated), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, and `TZ=Asia/Kolkata`.
+
+### 3. Frontend on Vercel
+| Setting | Value |
+|---|---|
+| Root Directory | `client` |
+| Framework Preset | `Vite` |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+
+Environment variable on Vercel: `VITE_API_URL=https://<your-render-service>.onrender.com/api` (must end with `/api`).
+`client/vercel.json` already rewrites all paths to `/index.html` so React Router deep links work on refresh.
+
+> **Live URLs:** _(add the deployed Render and Vercel URLs here once deployment is completed.)_
+
+---
+
 ## Postman Tests
 
-Import `postman/CareBridge.postman_collection.json` into Postman.
+Files in `postman/`:
+- `CareBridge.postman_collection.json` — **371 requests** covering **all 49 spec routes** plus 4 extra routes (`POST /auth/admin-login`, `DELETE /users/me`, `GET /appointments/:id/prescription`, `GET /appointments/:id/review`), with positive flows for Modules 1–12 and BR1–BR14.
+- `CareBridge.postman_environment.json` — environment `CareBridge Local` containing `baseUrl` (`http://localhost:5000/api`).
+- `fixtures/` — sample upload files (`sample-record.pdf`, `sample-license.pdf`, `sample-avatar.png`, `sample-notes.txt` for invalid-mimetype 400 tests).
 
-1. Run **00 Setup (run first)** to obtain tokens (`adminEmail` is pre-configured to `admin1@carebridge.com`) and save `doctorId`.
-2. Set the collection variable `recordFile` to a local sample PDF/JPG/PNG.
-3. Run the remaining folders in order, including negative tests for duplicate booking, forbidden role access, invalid slots, and attached-record deletion.
+Coverage summary:
+- Every request declares explicit auth (`noauth` or `Bearer {{specificToken}}`).
+- Folder `12 Negative Tests` is organized into `401`, `403`, `404`, `409`, and `400` subfolders. Every response also passes a collection-level test asserting that no password field or bcrypt hash leaks.
+- Folders `13 Account Deletion` and `14 Review Moderation (Admin Delete)` run after `12` so shared IDs stay alive through all negative tests.
+
+### Prerequisites before running
+1. **Fresh seed:** run `npm run seed -- --fresh` on a fresh database, then start the server. Tests rely on clean seeded relationships (e.g., seeded past `Confirmed` appointments at `11:00`, `11:30`, `12:00` on the previous working day).
+2. **Cloudinary credentials** must be configured in `server/.env` (uploads perform real uploads and clean up replaced/deleted files).
+3. **Auth rate limiter budget (important):** `POST /auth/register`, `POST /auth/login`, and `POST /auth/admin-login` share `authLimiter` (`max: 20` per `15 min` per IP, counting both successful and failed requests). One full collection run makes **14** limiter calls (13 in `01 Auth` + 1 blocked-user login in `11 Admin`).
+   - **Run the collection at most once per 15 minutes against the same server process**, or **restart the backend server** between runs to reset the in-memory limiter store. Re-running immediately on the same server process will hit `429` and fail tests that expect `200`/`401`/`403`.
+
+### Run with Newman (CLI)
+
+Run from the **repository root** so relative fixture paths resolve:
+
+```bash
+# Run against local server (server running at http://localhost:5000/api):
+npx --yes newman run postman/CareBridge.postman_collection.json -e postman/CareBridge.postman_environment.json
+```
+
+To point at another server (for example a deployed Render instance) without editing files:
+
+```bash
+npx --yes newman run postman/CareBridge.postman_collection.json \
+  -e postman/CareBridge.postman_environment.json \
+  --env-var "baseUrl=https://<your-render-service>.onrender.com/api"
+```
+
+`--env-var baseUrl=...` overrides both the environment value and the collection default for the run.
+
+### Run in Postman Desktop
+
+1. Import `postman/CareBridge.postman_collection.json` and `postman/CareBridge.postman_environment.json`, select the **CareBridge Local** environment, and ensure `baseUrl` points to your API (`http://localhost:5000/api` locally or your Render `/api` URL).
+2. File upload fields use collection variables that default to paths relative to the repository root:
+   - `recordFile` → `postman/fixtures/sample-record.pdf`
+   - `licenseFile` → `postman/fixtures/sample-license.pdf`
+   - `avatarFile` → `postman/fixtures/sample-avatar.png`
+   - `textFile` → `postman/fixtures/sample-notes.txt`
+   - If Postman Desktop cannot resolve those relative paths on your machine, either **override `recordFile` / `licenseFile` / `avatarFile` / `textFile` with absolute paths** in the environment, or open each file-upload request body, click **Select Files**, and choose the matching file from `postman/fixtures/`. (Do not leave unresolved `{{...}}` in file `src`, because Newman/Postman disables file fields whose source path cannot be resolved.)
+3. Use **Run collection** (Collection Runner) and run all folders in order (`00` → `14`). Avoid running single middle folders in isolation unless you understand which `pm.collectionVariables` tokens/IDs they expect from earlier folders (for isolated re-runs, run from `00 Setup` and `01 Auth` first — noting the rate-limiter budget above).
 
 ---
 
@@ -241,6 +457,52 @@ cd ../server && node --check seed.js && node --check app.js
 
 ---
 
+## Screenshots and Demo Video
+
+> **Note:** Screenshot images and the demo video link must be captured from the real running application after deployment — do not replace these placeholders with mockups or unverified links.
+
+Screenshots to include in `docs/screenshots/` and reference here before submission:
+
+| Screen | Route / View | What it demonstrates |
+|---|---|---|
+| Landing / Home | `/` | Banner `Educational project. Not for real medical use.` |
+| Patient registration & login | `/register`, `/login` | Patient/Doctor roles only (`admin` never selectable) |
+| Public doctor directory | `/doctors` | Search by name/specialization/city, filter by specialization/fee, sort (`rating`, `fee_low`, `fee_high`, `experience`), pagination |
+| Doctor public profile & reviews | `/doctors/:id` | Approved doctor detail, slot picker, reviews list, rating summary |
+| Patient dashboard | `/dashboard` (patient) | Upcoming appointments, latest prescriptions, record count, follow-ups |
+| Book appointment & attach records | Booking flow on doctor profile | Available slots only, record selection, fee snapshot |
+| My Appointments (patient) | Patient appointments page | Status + date filters, pagination, cancel (with BR5 notice), shared records |
+| Medical records vault | Patient records page | Upload PDF/JPG/PNG, type filter, title search, delete (BR13 lock explained) |
+| Prescription printable view | Patient prescription view | Clean print layout with medicines table and educational disclaimer |
+| Doctor dashboard | Doctor dashboard | Today's/upcoming appointments, `verificationStatus` notice |
+| Doctor availability & leaves | Doctor availability page | Weekly schedule editor, slot duration (15/20/30), leave add/remove |
+| Doctor appointments | Doctor appointments page | Today / Upcoming / custom Date views, confirm/complete/no-show/cancel-with-reason, write prescription |
+| Doctor prescriptions | Doctor prescriptions page | List and edit prescriptions created by the logged-in doctor |
+| Admin / Super Admin login | `/admin/login` | Dedicated admin portal login |
+| Admin verification queue | `/admin/doctors` | Pending/Rejected/Approved tabs, license viewer, approve / reject with reason |
+| Admin user management | `/admin/users` | Search, role filter, block/unblock controls |
+
+Demo video (3–5 minutes): _add the YouTube/Google Drive link here after recording._
+Required content to show in the recording:
+1. Patient registers/logs in, searches and filters doctors, views slots, books an appointment, attaches a medical record, and views dashboard/records/prescriptions.
+2. **Double booking attempt fails with `409`** — second patient (or same patient on overlapping slot) tries to book the same doctor slot and receives a clear conflict error.
+3. Doctor logs in, confirms/completes the appointment, issues a prescription, and manages availability/leaves.
+4. Patient views the prescription, leaves/edits a review, and verifies the doctor's rating updates (BR10).
+5. Admin logs in via `/admin/login`, reviews a pending doctor license and approves/rejects them, and blocks/unblocks a user.
+
+---
+
 ## AI Usage Declaration
 
-AI assistance was used for project scaffolding, implementation support, code review, and documentation. All generated code was reviewed against the project requirements. No real patient data or secrets were used.
+AI assistance was used transparently during development. No `.env` secrets, API keys, database passwords, or real patient/health data were ever shared with any AI tool. All AI-generated suggestions were reviewed, tested against the running application and API test suite, and modified by the team where needed.
+
+| Feature / Area | AI Tool Used | What we asked | What we reviewed, changed, or fixed ourselves |
+|---|---|---|---|
+| Core scaffolding & module architecture | ChatGPT / OpenCode coding agent | Suggested folder structure (MVC controllers, routes, validators, services) and Mongoose schema drafts for User, DoctorProfile, Appointment, Prescription, MedicalRecord, Review | Aligned models and field names with the assignment spec, adjusted indexes/enums (`status` values, `RECORD_TYPES`, `SLOT_DURATIONS`), and verified role-based route guards against BR11 |
+| Slot generation & booking business rules (BR1–BR6) | OpenCode coding agent | Helped draft slot generation from `weeklySchedule` + `leaves` and conflict checks for doctor/patient double booking | Tested boundary cases (booking window 30 days, past slots, non-working days, leave days, non-grid times), verified BR5 2-hour patient cancellation and doctor cancellation reason, and fixed status transition order in `bookingService` / `appointmentController` |
+| Prescriptions & reviews (BR7, BR9, BR10) | OpenCode coding agent | Helped wire `GET /appointments/:id/prescription` and `GET /appointments/:id/review` lookup endpoints and doctor `GET /prescriptions/my` scoping, plus React forms/print view | Fixed prescription controller ownership lookups (`doctorProfileFor` returning null for non-doctors so admin gets 403), enforced creator-only edit, verified `data: null` when empty, and confirmed `recalculateDoctorRating` returns `ratingAverage`/`ratingCount` to exact baseline after review update/delete |
+| Auth, security & account deletion | OpenCode coding agent | Reviewed JWT `protect`/`authorize` flow, account deletion cleanup, and rate-limiter behavior | Confirmed `admin` role is never selectable on register, `password` uses `select: false` and never appears in responses, admin self-delete returns 403, deleted/blocked users are rejected by `protect`, and wrong current password on `change-password` or wrong password on `deleteMe` no longer triggers client-side logout/redirect |
+| Frontend hooks & API state handling | OpenCode coding agent | Reviewed custom `useAsync` hook and list/detail unwrapping across screens | Fixed stale `useAsync` callbacks not refetching on dependency change, standardized list vs `{ user }` / `{ ... }` response unwrapping, and verified production build (`npm run build`) passes |
+| Seed script & demo data | OpenCode coding agent | Assisted generating realistic fictional doctor/patient schedules, past `Confirmed` appointments, and sample license metadata | Replaced placeholder license links with real reachable sample PDF URLs (`resourceType: 'raw'`), added deterministic past `Confirmed` slots at `11:00`/`11:30`/`12:00` for demoing complete/no-show/Rx/review flows, and verified seed runs cleanly with `--fresh` |
+| Postman collection & negative test suite | OpenCode coding agent | Helped design a 371-request collection covering all 49 spec routes + extras, dynamic slot pickers via `pm.sendRequest`, and 400/401/403/404/409 negative folders | Ran full Newman suites repeatedly against a freshly seeded server, fixed collection variable population (`variable` array), file-formdata `src` resolution, missing `endTime` variables, `pm.collectionVariables` scoping, and auth rate-limiter call budgeting until the full run passed with 0 failed assertions |
+| Documentation, ER diagram & deployment config | OpenCode coding agent | Helped draft README setup/deployment/Postman docs, Mermaid ER diagram, `client/vercel.json` SPA rewrite, and Express proxy/CORS settings | Cross-checked every route, status code, env variable, and model field against the actual codebase and spec, added `trust proxy` and comma-separated `CLIENT_URL` support for Render/Vercel, and verified Mermaid matches the real Mongoose schemas |
