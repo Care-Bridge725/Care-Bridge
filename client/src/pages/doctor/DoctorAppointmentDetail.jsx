@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import api from '../../api/axios.js';
 import { endpoints } from '../../api/endpoints.js';
 import { useAsync } from '../../hooks/useApi.js';
+import { unwrapPayload } from '../../utils/query.js';
 import StatusBadge from '../../components/common/StatusBadge.jsx';
 import LoadingSpinner from '../../components/common/LoadingSpinner.jsx';
 import ErrorMessage from '../../components/common/ErrorMessage.jsx';
@@ -17,9 +18,19 @@ export default function DoctorAppointmentDetail() {
     [id],
   );
 
-  const appointment = data?.data;
+  const appointment = unwrapPayload(data);
   const attachedIds = (appointment?.sharedRecords || []).map((record) =>
     typeof record === 'string' ? record : record._id,
+  );
+  const status = appointment?.status;
+
+  const prescriptionRequest = useAsync(
+    async () => {
+      if (status !== 'Completed') return null;
+      const response = await api.get(endpoints.appointments.prescription(id));
+      return response.data?.data || null;
+    },
+    [id, status],
   );
 
   const shared = useAsync(
@@ -33,15 +44,25 @@ export default function DoctorAppointmentDetail() {
     [attachedIds.join(',')],
   );
 
+  const handleChanged = () => {
+    reload();
+    prescriptionRequest.reload();
+  };
+
   if (loading) return <LoadingSpinner label="Loading appointment..." />;
   if (error) return <ErrorMessage message={error} onRetry={reload} />;
   if (!appointment) return <ErrorMessage message="Appointment not found" />;
+
+  const prescription = prescriptionRequest.data;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-800">Appointment detail</h1>
+          <Link to="/doctor/appointments" className="text-sm font-medium text-brand-700 hover:underline">
+            ← Back to appointments
+          </Link>
+          <h1 className="mt-1 text-2xl font-semibold text-slate-800">Appointment detail</h1>
           <p className="mt-1 text-sm text-slate-500">
             {appointment.date} · {appointment.startTime} - {appointment.endTime}
           </p>
@@ -61,15 +82,36 @@ export default function DoctorAppointmentDetail() {
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="text-lg font-semibold text-slate-800">Appointment actions</h2>
         <div className="mt-3">
-          <StatusActions appointment={appointment} role="doctor" onChanged={reload} />
+          <StatusActions appointment={appointment} role="doctor" onChanged={handleChanged} />
         </div>
         {appointment.status === 'Completed' && (
-          <Link
-            to={`/doctor/prescription/${id}`}
-            className="mt-4 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
-          >
-            Write prescription
-          </Link>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {prescriptionRequest.loading ? (
+              <span className="text-sm text-slate-500">Checking prescription...</span>
+            ) : prescription?._id ? (
+              <>
+                <Link
+                  to={`/prescriptions/${prescription._id}`}
+                  className="inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+                >
+                  View / Print prescription
+                </Link>
+                <Link
+                  to={`/doctor/prescription/${id}?prescriptionId=${prescription._id}`}
+                  className="inline-block rounded-lg border border-brand-200 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50"
+                >
+                  Edit prescription
+                </Link>
+              </>
+            ) : (
+              <Link
+                to={`/doctor/prescription/${id}`}
+                className="inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              >
+                Write prescription
+              </Link>
+            )}
+          </div>
         )}
       </section>
 

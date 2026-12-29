@@ -82,7 +82,7 @@ export default function PatientDashboard() {
           <div className="mt-3">
             <p className="text-sm text-slate-600">{latest.diagnosis || 'No diagnosis recorded'}</p>
             <Link
-              to={`/patient/prescriptions/${latest._id}`}
+              to={`/prescriptions/${latest._id}`}
               className="mt-3 inline-block rounded-lg bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-100"
             >
               Open prescription
