@@ -9,7 +9,7 @@ const router = Router();
 
 router.use(protect);
 router.put('/profile', validate(userValidators.updateProfile), controller.updateProfile);
-router.put('/avatar', uploadPhoto, controller.updateAvatar);
+router.put('/avatar', uploadPhoto, validate([]), controller.updateAvatar);
 router.delete('/avatar', controller.deleteAvatar);
 router.delete('/me', validate(userValidators.deleteMe), controller.deleteMe);
 
