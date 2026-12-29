@@ -1,4 +1,4 @@
-import { Router } from 'express';
+﻿import { Router } from 'express';
 import { protect } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { uploadPhoto } from '../middleware/upload.js';
@@ -11,5 +11,6 @@ router.use(protect);
 router.put('/profile', validate(userValidators.updateProfile), controller.updateProfile);
 router.put('/avatar', uploadPhoto, controller.updateAvatar);
 router.delete('/avatar', controller.deleteAvatar);
+router.delete('/me', validate(userValidators.deleteMe), controller.deleteMe);
 
 export default router;

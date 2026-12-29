@@ -1497,7 +1497,12 @@
     },
     {
       "key": "adminEmail",
-      "value": "admin@carebridge.com",
+      "value": "admin1@carebridge.com",
+      "type": "string"
+    },
+    {
+      "key": "superAdminEmail",
+      "value": "superadmin@carebridge.com",
       "type": "string"
     },
     {

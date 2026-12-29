@@ -11,13 +11,17 @@ const ROLE_HOME = {
   [ROLES.PATIENT]: '/patient/dashboard',
   [ROLES.DOCTOR]: '/doctor/dashboard',
   [ROLES.ADMIN]: '/admin/dashboard',
+  [ROLES.SUPERADMIN]: '/admin/dashboard',
 };
 
 // Sample accounts created by `npm run seed` (server/seed.js).
 const DEMO_ACCOUNTS = [
   { label: 'Patient', email: 'patient1@carebridge.com', password: 'Patient@123' },
-  { label: 'Doctor', email: 'doctor1@carebridge.com', password: 'Doctor@123' },
-  { label: 'Admin', email: 'admin@carebridge.com', password: 'Admin@123' },
+  { label: 'Approved Doctor', email: 'doctor1@carebridge.com', password: 'Doctor@123' },
+  { label: 'Pending Doctor', email: 'pending1@carebridge.com', password: 'Doctor@123' },
+  { label: 'Super Admin', email: 'superadmin@carebridge.com', password: 'SuperAdmin@123' },
+  { label: 'Admin 1', email: 'admin1@carebridge.com', password: 'Admin@123' },
+  { label: 'Admin 2', email: 'admin2@carebridge.com', password: 'Admin@123' },
 ];
 
 export default function Login() {
@@ -132,20 +136,38 @@ export default function Login() {
 
         <div className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-4">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-            Demo accounts (seeded data)
+            Demo accounts (seeded data - click to fill)
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {DEMO_ACCOUNTS.map((account) => (
               <button
                 key={account.email}
                 type="button"
                 onClick={() => fillDemoAccount(account)}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors text-left"
               >
-                {account.label}
+                <span className="block font-semibold">{account.label}</span>
+                <span className="block text-[10px] text-slate-500 dark:text-slate-400 font-normal">
+                  {account.email}
+                </span>
               </button>
             ))}
           </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+            Passwords: <code className="font-mono">SuperAdmin@123</code> (super admin),{' '}
+            <code className="font-mono">Admin@123</code> (admins),{' '}
+            <code className="font-mono">Doctor@123</code> / <code className="font-mono">Patient@123</code>.
+          </p>
+        </div>
+
+        <div className="text-center text-xs text-slate-500 dark:text-slate-400">
+          <Link
+            to="/admin/login"
+            className="inline-flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+          >
+            <span className="material-symbols-outlined text-[16px]">admin_panel_settings</span>
+            Admin / Super Admin Portal Login
+          </Link>
         </div>
 
         <p className="text-center text-sm text-slate-500 dark:text-slate-400">

@@ -44,7 +44,20 @@ export const patient = asyncHandler(async (req, res) => {
 
 export const doctor = asyncHandler(async (req, res) => {
   const profile = await DoctorProfile.findOne({ user: req.user._id });
-  if (!profile) throw new AppError('Doctor profile not found', 404);
+
+  if (!profile) {
+    return sendSuccess(res, {
+      todayAppointments: [],
+      todayCount: 0,
+      upcomingCount: 0,
+      completedThisMonth: 0,
+      uniquePatients: 0,
+      averageRating: 0,
+      estimatedEarnings: 0,
+      verificationStatus: 'Pending',
+      hasProfile: false,
+    });
+  }
 
   const today = todayISOString();
   const monthStart = firstOfMonthISOString();
@@ -79,5 +92,7 @@ export const doctor = asyncHandler(async (req, res) => {
     uniquePatients: patients.length,
     averageRating: profile.ratingAverage,
     estimatedEarnings: earnings[0]?.total || 0,
+    verificationStatus: profile.verificationStatus,
+    hasProfile: true,
   });
 });

@@ -1,5 +1,10 @@
-// Developer A - User Profile & Avatar Uploads (Module 2)
+﻿// Developer A - User Profile & Avatar Uploads (Module 2)
+import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
+import DoctorProfile from '../models/DoctorProfile.js';
+import Availability from '../models/Availability.js';
+import MedicalRecord from '../models/MedicalRecord.js';
+import Review from '../models/Review.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { AppError } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
@@ -69,4 +74,54 @@ export const deleteAvatar = asyncHandler(async (req, res) => {
 
   const safeUser = await User.findById(user._id).select('-password');
   return sendSuccess(res, { user: safeUser }, 'Profile photo removed');
+});
+
+export const deleteMe = asyncHandler(async (req, res) => {
+  const { password } = req.body || {};
+  if (!password) {
+    throw new AppError('Password is required to delete your account', 400);
+  }
+
+  const user = await User.findById(req.user._id).select('+password');
+  if (!user) throw new AppError('User not found', 404);
+
+  if ([ROLES.ADMIN, ROLES.SUPERADMIN].includes(user.role)) {
+    throw new AppError('Admin accounts cannot be deleted from this page. Contact a super admin.', 403);
+  }
+
+  const isMatch = await bcrypt.compare(password, user.password);
+  if (!isMatch) {
+    throw new AppError('Password is incorrect', 401);
+  }
+
+  // Clean up avatar
+  if (user.avatar?.publicId) {
+    await deleteFile(user.avatar.publicId, 'image');
+  }
+
+  if (user.role === ROLES.DOCTOR) {
+    const doctorProfile = await DoctorProfile.findOne({ user: user._id });
+    if (doctorProfile) {
+      if (doctorProfile.license?.publicId) {
+        await deleteFile(doctorProfile.license.publicId, doctorProfile.license.resourceType || 'raw');
+      }
+      await Availability.deleteMany({ doctor: doctorProfile._id });
+      await DoctorProfile.deleteOne({ _id: doctorProfile._id });
+    }
+  }
+
+  if (user.role === ROLES.PATIENT) {
+    const records = await MedicalRecord.find({ patient: user._id }).select('file');
+    for (const record of records) {
+      if (record.file?.publicId) {
+        await deleteFile(record.file.publicId, record.file.resourceType || 'image');
+      }
+    }
+    await MedicalRecord.deleteMany({ patient: user._id });
+    await Review.deleteMany({ patient: user._id });
+  }
+
+  await User.deleteOne({ _id: user._id });
+
+  return sendSuccess(res, null, 'Your account has been deleted');
 });

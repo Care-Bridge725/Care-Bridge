@@ -9,6 +9,7 @@ const router = Router();
 
 router.post('/register', authLimiter, validate(authValidators.register), controller.register);
 router.post('/login', authLimiter, validate(authValidators.login), controller.login);
+router.post('/admin-login', authLimiter, validate(authValidators.login), controller.loginAdmin);
 router.get('/me', protect, controller.getMe);
 router.put('/change-password', protect, validate(authValidators.changePassword), controller.changePassword);
 

@@ -6,6 +6,7 @@ import { ROLES } from '../utils/constants.js';
 import Home from '../pages/public/Home.jsx';
 import DoctorProfile from '../pages/public/DoctorProfile.jsx';
 import Login from '../pages/public/Login.jsx';
+import AdminLogin from '../pages/public/AdminLogin.jsx';
 import Register from '../pages/public/Register.jsx';
 import NotFound from '../pages/public/NotFound.jsx';
 
@@ -39,6 +40,7 @@ export default function AppRoutes() {
       <Route path="/" element={<Home />} />
       <Route path="/doctors/:id" element={<DoctorProfile />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/admin/login" element={<AdminLogin />} />
       <Route path="/register" element={<Register />} />
 
       <Route element={<ProtectedRoute />}>
@@ -65,7 +67,7 @@ export default function AppRoutes() {
           <Route path="/doctor/availability" element={<AvailabilityManager />} />
         </Route>
 
-        <Route element={<RoleRoute allow={ROLES.ADMIN} />}>
+        <Route element={<RoleRoute allow={[ROLES.ADMIN, ROLES.SUPERADMIN]} />}>
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
           <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/doctors" element={<AdminDoctors />} />

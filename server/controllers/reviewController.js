@@ -71,7 +71,7 @@ export const remove = asyncHandler(async (req, res) => {
   const review = await Review.findById(req.params.id);
   if (!review) throw new AppError('Review not found', 404);
   const isOwner = review.patient.toString() === req.user._id.toString();
-  if (!isOwner && req.user.role !== ROLES.ADMIN) {
+  if (!isOwner && ![ROLES.ADMIN, ROLES.SUPERADMIN].includes(req.user.role)) {
     throw new AppError('You are not allowed to delete this review', 403);
   }
 

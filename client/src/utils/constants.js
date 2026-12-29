@@ -1,4 +1,9 @@
-export const ROLES = { PATIENT: 'patient', DOCTOR: 'doctor', ADMIN: 'admin' };
+export const ROLES = {
+  PATIENT: 'patient',
+  DOCTOR: 'doctor',
+  ADMIN: 'admin',
+  SUPERADMIN: 'superadmin',
+};
 
 export const APPOINTMENT_STATUS = {
   BOOKED: 'Booked',

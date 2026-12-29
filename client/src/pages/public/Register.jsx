@@ -42,7 +42,14 @@ export default function Register() {
         password: form.password,
         role: form.role,
       });
-      showToast('Account created successfully', 'success');
+      if (user?.role === ROLES.DOCTOR) {
+        showToast(
+          'Account created! All doctor details and your license will be verified manually by an admin.',
+          'info'
+        );
+      } else {
+        showToast('Account created successfully', 'success');
+      }
       if (user?.role === ROLES.DOCTOR) {
         navigate('/doctor/profile', { replace: true });
       } else if (user?.role === ROLES.PATIENT) {
@@ -153,6 +160,21 @@ export default function Register() {
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-[#090d16] px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
             />
           </label>
+
+          {form.role === ROLES.DOCTOR && (
+            <div
+              role="note"
+              className="rounded-lg border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-300 leading-relaxed"
+            >
+              <strong className="block font-semibold mb-1 flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-[16px]">verified_user</span>
+                Manual Verification Required
+              </strong>
+              All doctor details (qualifications, specialization, clinic, and experience) and your medical
+              license will be verified manually by an admin. Your profile will only appear in public doctor
+              search after it is reviewed and approved. You can upload your license on the next screen.
+            </div>
+          )}
 
           <button
             type="submit"

@@ -21,10 +21,22 @@ api.interceptors.response.use(
   },
   function (error) {
     if (error.response && error.response.status === 401) {
-      localStorage.removeItem('carebridge_token');
-      localStorage.removeItem('carebridge_user');
-      if (!window.location.pathname.startsWith('/login')) {
-        window.location.href = '/login';
+      const requestUrl = error.config?.url || '';
+      const isAuthAttempt =
+        requestUrl.includes('/auth/login') ||
+        requestUrl.includes('/auth/admin-login') ||
+        requestUrl.includes('/auth/register') ||
+        (error.config?.method === 'delete' && requestUrl.includes('/users/me'));
+
+      if (!isAuthAttempt) {
+        localStorage.removeItem('carebridge_token');
+        localStorage.removeItem('carebridge_user');
+        const onLoginPage =
+          window.location.pathname === '/login' ||
+          window.location.pathname === '/admin/login';
+        if (!onLoginPage) {
+          window.location.href = '/login';
+        }
       }
     } else if (!error.response) {
       // No response means backend is down or URL is wrong.

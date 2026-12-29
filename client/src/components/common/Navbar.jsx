@@ -22,6 +22,7 @@ const ROUTE_TITLES = [
   { prefix: '/admin/appointments', title: 'All Appointments' },
   { prefix: '/doctors/', title: 'Doctor Profile' },
   { prefix: '/profile', title: 'Profile & Security' },
+  { prefix: '/admin/login', title: 'Admin & Super Admin Login' },
   { prefix: '/login', title: 'Sign In' },
   { prefix: '/register', title: 'Create Account' },
 ];
@@ -65,7 +66,7 @@ export default function Navbar({ onOpenMenu }) {
             <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span className="hidden sm:inline max-w-[120px] truncate">{user.name}</span>
             <span className="uppercase text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-              {user.role}
+              {user.role === 'superadmin' ? 'Super Admin' : user.role}
             </span>
           </Link>
         ) : (

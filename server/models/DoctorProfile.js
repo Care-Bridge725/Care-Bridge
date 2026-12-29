@@ -1,4 +1,4 @@
-// Developer A (ratingAverage / ratingCount are updated by Developer B - BR10)
+﻿// Developer A (ratingAverage / ratingCount are updated by Developer B - BR10)
 import mongoose from 'mongoose';
 
 const doctorProfileSchema = new mongoose.Schema(
@@ -19,6 +19,8 @@ const doctorProfileSchema = new mongoose.Schema(
       default: 'Pending',
     },
     rejectionReason: String,
+    verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    verifiedAt: Date,
     ratingAverage: { type: Number, default: 0 },
     ratingCount: { type: Number, default: 0 },
   },

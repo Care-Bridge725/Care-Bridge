@@ -23,8 +23,8 @@ export default function PatientDashboard() {
   if (loading) return <LoadingSpinner label="Loading dashboard..." />;
   if (error) return <ErrorMessage message={error} onRetry={reload} />;
 
-  // useAsync stores the full Axios response under `data`.
-  const stats = data?.data || data || {};
+  // useAsync stores the Axios response; unwrap response.data (body) then body.data.
+  const stats = data?.data?.data || data?.data || {};
   const upcoming = stats.upcomingAppointments || stats.upcoming || [];
   const latest = stats.latestPrescription || null;
 
