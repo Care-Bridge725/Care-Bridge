@@ -111,7 +111,7 @@ const seed = async () => {
   const fresh = process.argv.includes('--fresh');
   if (fresh) await mongoose.connection.dropDatabase();
 
-  const alreadySeeded = await User.findOne({ email: 'admin@carebridge.com' });
+  const alreadySeeded = await User.findOne({ email: 'superadmin@carebridge.com' });
   if (alreadySeeded && !fresh) {
     console.log('Seed data already exists. Use `npm run seed -- --fresh` to recreate it.');
     await mongoose.disconnect();
@@ -120,17 +120,34 @@ const seed = async () => {
 
   const rng = makeRng(20261226);
 
-  // ---------- Developers A & B: admins and specializations ----------
-  await User.insertMany(
-    ['Platform Admin', 'Care Coordinator', 'Clinic Supervisor'].map((name, index) => ({
-      name,
-      email: index === 0 ? 'admin@carebridge.com' : `admin${index + 1}@carebridge.com`,
+  // ---------- Developers A & B: super admin, 2 admins and specializations ----------
+  const superAdmin = await User.create({
+    name: 'Super Admin',
+    email: 'superadmin@carebridge.com',
+    password: hash('SuperAdmin@123'),
+    role: ROLES.SUPERADMIN,
+    phone: '9000000099',
+    avatar: { url: avatar('Super Admin', 'initials'), publicId: '' },
+  });
+
+  await User.insertMany([
+    {
+      name: 'Platform Admin',
+      email: 'admin1@carebridge.com',
       password: hash('Admin@123'),
       role: ROLES.ADMIN,
-      phone: `900000009${index + 9}`,
-      avatar: { url: avatar(name, 'initials'), publicId: '' },
-    })),
-  );
+      phone: '9000000091',
+      avatar: { url: avatar('Platform Admin', 'initials'), publicId: '' },
+    },
+    {
+      name: 'Care Coordinator Admin',
+      email: 'admin2@carebridge.com',
+      password: hash('Admin@123'),
+      role: ROLES.ADMIN,
+      phone: '9000000092',
+      avatar: { url: avatar('Care Coordinator Admin', 'initials'), publicId: '' },
+    },
+  ]);
 
   const specializationNames = [
     'General Physician',
@@ -234,6 +251,8 @@ const seed = async () => {
         publicId: `seed/licenses/${index + 1}`,
       },
       verificationStatus: VERIFICATION_STATUS.APPROVED,
+      verifiedBy: superAdmin._id,
+      verifiedAt: new Date(),
     });
     doctors.push(profile);
 
@@ -338,6 +357,8 @@ const seed = async () => {
       },
       verificationStatus: VERIFICATION_STATUS.REJECTED,
       rejectionReason: item.reason,
+      verifiedBy: superAdmin._id,
+      verifiedAt: new Date(),
     });
   }
 

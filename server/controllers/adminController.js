@@ -1,4 +1,4 @@
-// Developer A - Admin Stats, User Management, and Doctor Verification (Module 4 & 11)
+﻿// Developer A - Admin Stats, User Management, and Doctor Verification (Module 4 & 11)
 import User from '../models/User.js';
 import DoctorProfile from '../models/DoctorProfile.js';
 import Appointment from '../models/Appointment.js';
@@ -63,13 +63,18 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
   const { isBlocked } = req.body;
 
   if (id === req.user._id.toString()) {
-    throw new AppError('You cannot block your own admin account', 400);
+    throw new AppError('You cannot block your own account', 400);
   }
 
   const user = await User.findById(id).select('-password');
   if (!user) throw new AppError('User not found', 404);
-  if (user.role === ROLES.ADMIN) {
-    throw new AppError('Admin accounts cannot be blocked', 400);
+
+  if (user.role === ROLES.SUPERADMIN) {
+    throw new AppError('Super admin accounts cannot be blocked', 400);
+  }
+
+  if (user.role === ROLES.ADMIN && req.user.role !== ROLES.SUPERADMIN) {
+    throw new AppError('Only a super admin can block an admin account', 403);
   }
 
   user.isBlocked = Boolean(isBlocked);
@@ -91,6 +96,7 @@ export const listDoctors = asyncHandler(async (req, res) => {
     DoctorProfile.find(query)
       .populate('user', 'name email phone isBlocked')
       .populate('specialization', 'name')
+      .populate('verifiedBy', 'name role')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNum),
@@ -109,10 +115,13 @@ export const verifyDoctor = asyncHandler(async (req, res) => {
   doctor.verificationStatus = verificationStatus;
   doctor.rejectionReason =
     verificationStatus === VERIFICATION_STATUS.REJECTED ? rejectionReason.trim() : '';
+  doctor.verifiedBy = req.user._id;
+  doctor.verifiedAt = new Date();
   await doctor.save();
 
   await doctor.populate('user', 'name email');
   await doctor.populate('specialization', 'name');
+  await doctor.populate('verifiedBy', 'name role');
 
   return sendSuccess(res, doctor, `Doctor ${verificationStatus.toLowerCase()}`);
 });

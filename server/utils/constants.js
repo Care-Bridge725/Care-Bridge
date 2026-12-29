@@ -1,5 +1,12 @@
-// Shared constants - agreed by both developers on Day 1.
-export const ROLES = Object.freeze({ PATIENT: 'patient', DOCTOR: 'doctor', ADMIN: 'admin' });
+﻿// Shared constants - agreed by both developers on Day 1.
+export const ROLES = Object.freeze({
+  PATIENT: 'patient',
+  DOCTOR: 'doctor',
+  ADMIN: 'admin',
+  SUPERADMIN: 'superadmin',
+});
+
+export const ADMIN_ROLES = Object.freeze([ROLES.ADMIN, ROLES.SUPERADMIN]);
 
 export const VERIFICATION_STATUS = Object.freeze({
   PENDING: 'Pending',

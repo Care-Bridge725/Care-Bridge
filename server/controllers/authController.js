@@ -71,13 +71,39 @@ export const login = asyncHandler(async (req, res) => {
   return sendSuccess(res, { token, user: sanitizeUser(user) }, 'Login successful');
 });
 
+export const loginAdmin = asyncHandler(async (req, res) => {
+  const { email, password } = req.body;
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const user = await User.findOne({ email: normalizedEmail }).select('+password');
+  if (!user || ![ROLES.ADMIN, ROLES.SUPERADMIN].includes(user.role)) {
+    throw new AppError('Invalid admin credentials', 401);
+  }
+
+  if (user.isBlocked) {
+    throw new AppError('Your admin account has been blocked.', 403);
+  }
+
+  const isMatch = await bcrypt.compare(password, user.password);
+  if (!isMatch) {
+    throw new AppError('Invalid admin credentials', 401);
+  }
+
+  const token = signToken(user._id);
+  const roleLabel = user.role === ROLES.SUPERADMIN ? 'Super Admin' : 'Admin';
+  return sendSuccess(
+    res,
+    { token, user: sanitizeUser(user) },
+    `${roleLabel} login successful`,
+  );
+});
+
 export const getMe = asyncHandler(async (req, res) => {
   let doctorProfile = null;
   if (req.user.role === ROLES.DOCTOR) {
-    doctorProfile = await DoctorProfile.findOne({ user: req.user._id }).populate(
-      'specialization',
-      'name'
-    );
+    doctorProfile = await DoctorProfile.findOne({ user: req.user._id })
+      .populate('specialization', 'name')
+      .populate('verifiedBy', 'name role');
   }
   return sendSuccess(res, { user: req.user, ...(doctorProfile ? { doctorProfile } : {}) });
 });
