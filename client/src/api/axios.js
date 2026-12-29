@@ -26,6 +26,7 @@ api.interceptors.response.use(
         requestUrl.includes('/auth/login') ||
         requestUrl.includes('/auth/admin-login') ||
         requestUrl.includes('/auth/register') ||
+        requestUrl.includes('/auth/change-password') ||
         (error.config?.method === 'delete' && requestUrl.includes('/users/me'));
 
       if (!isAuthAttempt) {
