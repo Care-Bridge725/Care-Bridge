@@ -27,6 +27,7 @@ export default function PatientDashboard() {
   const stats = data?.data?.data || data?.data || {};
   const upcoming = stats.upcomingAppointments || stats.upcoming || [];
   const latest = stats.latestPrescription || null;
+  const followUps = stats.followUpReminders || [];
 
   return (
     <div className="space-y-6">
@@ -91,6 +92,44 @@ export default function PatientDashboard() {
         ) : (
           <div className="mt-3">
             <EmptyState title="No prescriptions yet" description="Prescriptions appear here after completed appointments." />
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800">Follow-up reminders</h2>
+            <p className="mt-1 text-sm text-slate-500">Upcoming follow-ups from your prescriptions (next 14 days).</p>
+          </div>
+          <Link to="/patient/prescriptions" className="text-sm font-medium text-brand-700 hover:underline">
+            Prescriptions
+          </Link>
+        </div>
+        {followUps.length ? (
+          <div className="mt-4 space-y-3">
+            {followUps.map((rx) => (
+              <Link
+                key={rx._id}
+                to={`/prescriptions/${rx._id}`}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+              >
+                <div>
+                  <p className="font-medium text-slate-700">
+                    {rx.doctor?.user?.name || 'Doctor'}
+                    {rx.doctor?.specialization?.name ? ` · ${rx.doctor.specialization.name}` : ''}
+                  </p>
+                  {rx.diagnosis ? <p className="text-sm text-slate-500">{rx.diagnosis}</p> : null}
+                </div>
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+                  Follow-up: {rx.followUpDate}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-4">
+            <EmptyState title="No follow-up reminders" description="When a doctor sets a follow-up date, it will appear here." />
           </div>
         )}
       </section>
