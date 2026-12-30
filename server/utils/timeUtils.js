@@ -110,3 +110,9 @@ export function firstOfMonthISOString(now = new Date()) {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   return y + '-' + m + '-01';
 }
+
+export function datePlusDaysISO(offsetDays = 0, now = new Date()) {
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  date.setDate(date.getDate() + Number(offsetDays || 0));
+  return todayISOString(date);
+}

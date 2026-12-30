@@ -7,13 +7,14 @@ import { asyncHandler } from '../middleware/asyncHandler.js';
 import { AppError } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
 import { ACTIVE_APPOINTMENT_STATUSES, APPOINTMENT_STATUS } from '../utils/constants.js';
-import { firstOfMonthISOString, todayISOString } from '../utils/timeUtils.js';
+import { datePlusDaysISO, firstOfMonthISOString, todayISOString } from '../utils/timeUtils.js';
 
 export const patient = asyncHandler(async (req, res) => {
   const patientId = req.user._id;
   const today = todayISOString();
+  const followUpWindowEnd = datePlusDaysISO(14);
 
-  const [upcoming, completedCount, cancelledCount, recordsCount, prescriptionCount, latestPrescription] =
+  const [upcoming, completedCount, cancelledCount, recordsCount, prescriptionCount, latestPrescription, followUpReminders] =
     await Promise.all([
       Appointment.find({
         patient: patientId,
@@ -30,6 +31,20 @@ export const patient = asyncHandler(async (req, res) => {
       Prescription.findOne({ patient: patientId })
         .sort({ createdAt: -1 })
         .populate({ path: 'doctor', populate: [{ path: 'user', select: 'name' }] }),
+      Prescription.find({
+        patient: patientId,
+        followUpDate: { $gte: today, $lte: followUpWindowEnd },
+      })
+        .sort({ followUpDate: 1, createdAt: 1 })
+        .limit(5)
+        .populate({
+          path: 'doctor',
+          populate: [
+            { path: 'user', select: 'name' },
+            { path: 'specialization', select: 'name' },
+          ],
+        })
+        .populate('appointment', 'date startTime reason'),
     ]);
 
   return sendSuccess(res, {
@@ -39,6 +54,7 @@ export const patient = asyncHandler(async (req, res) => {
     recordsCount,
     prescriptionCount,
     latestPrescription,
+    followUpReminders,
   });
 });
 
@@ -56,10 +72,12 @@ export const doctor = asyncHandler(async (req, res) => {
       estimatedEarnings: 0,
       verificationStatus: 'Pending',
       hasProfile: false,
+      followUpReminders: [],
     });
   }
 
   const today = todayISOString();
+  const followUpWindowEnd = datePlusDaysISO(14);
   const monthStart = firstOfMonthISOString();
   const allCompletedFilter = {
     doctor: profile._id,
@@ -70,7 +88,7 @@ export const doctor = asyncHandler(async (req, res) => {
     date: { $gte: monthStart },
   };
 
-  const [todayAppointments, upcomingCount, completedThisMonth, patients, earnings] = await Promise.all([
+  const [todayAppointments, upcomingCount, completedThisMonth, patients, earnings, followUpReminders] = await Promise.all([
     Appointment.find({ doctor: profile._id, date: today })
       .sort({ startTime: 1 })
       .populate('patient', 'name phone'),
@@ -85,6 +103,14 @@ export const doctor = asyncHandler(async (req, res) => {
       { $match: completedThisMonthFilter },
       { $group: { _id: null, total: { $sum: '$fee' } } },
     ]),
+    Prescription.find({
+      doctor: profile._id,
+      followUpDate: { $gte: today, $lte: followUpWindowEnd },
+    })
+      .sort({ followUpDate: 1, createdAt: 1 })
+      .limit(5)
+      .populate('patient', 'name phone')
+      .populate('appointment', 'date startTime reason'),
   ]);
 
   return sendSuccess(res, {
@@ -97,5 +123,6 @@ export const doctor = asyncHandler(async (req, res) => {
     estimatedEarnings: earnings[0]?.total || 0,
     verificationStatus: profile.verificationStatus,
     hasProfile: true,
+    followUpReminders,
   });
 });

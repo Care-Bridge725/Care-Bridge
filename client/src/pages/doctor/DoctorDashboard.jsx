@@ -26,6 +26,7 @@ export default function DoctorDashboard() {
   // useAsync stores the Axios response; unwrap response.data (body) then body.data.
   const stats = data?.data?.data || data?.data || {};
   const today = stats.todayAppointments || stats.today || [];
+  const followUps = stats.followUpReminders || [];
 
   return (
     <div className="space-y-6">
@@ -96,6 +97,43 @@ export default function DoctorDashboard() {
         ) : (
           <div className="mt-4">
             <EmptyState title="No appointments today" description="Enjoy the quiet, or review your upcoming schedule." />
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800">Follow-up reminders</h2>
+            <p className="mt-1 text-sm text-slate-500">Patients scheduled for follow-up in the next 14 days.</p>
+          </div>
+          <Link to="/doctor/prescriptions" className="text-sm font-medium text-brand-700 hover:underline">
+            My prescriptions
+          </Link>
+        </div>
+        {followUps.length ? (
+          <div className="mt-4 space-y-3">
+            {followUps.map((rx) => (
+              <Link
+                key={rx._id}
+                to={`/prescriptions/${rx._id}`}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 hover:bg-slate-50"
+              >
+                <div>
+                  <p className="font-medium text-slate-700">{rx.patient?.name || 'Patient'}</p>
+                  <p className="text-sm text-slate-500">
+                    {rx.diagnosis ? `${rx.diagnosis}` : 'Prescription follow-up'}
+                  </p>
+                </div>
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+                  {rx.followUpDate}
+                </span>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-4">
+            <EmptyState title="No follow-ups due" description="Prescriptions with a follow-up date in the next 14 days appear here." />
           </div>
         )}
       </section>

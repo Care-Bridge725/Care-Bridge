@@ -53,17 +53,30 @@ export const create = asyncHandler(async (req, res) => {
   });
   const sharedRecords = await booking.ensureRecordsBelongToPatient(records, req.user._id);
 
-  const appointment = await Appointment.create({
-    patient: req.user._id,
-    doctor: profile._id,
-    date,
-    startTime,
-    endTime,
-    reason,
-    // BR12: the fee is copied now and never changes when the doctor updates their fee.
-    fee: profile.fee,
-    sharedRecords: sharedRecords.map((record) => record._id),
-  });
+  let appointment;
+  try {
+    appointment = await Appointment.create({
+      patient: req.user._id,
+      doctor: profile._id,
+      date,
+      startTime,
+      endTime,
+      reason,
+      // BR12: the fee is copied now and never changes when the doctor updates their fee.
+      fee: profile.fee,
+      sharedRecords: sharedRecords.map((record) => record._id),
+    });
+  } catch (err) {
+    // Race-condition safety net: partial unique indexes (BR1/BR2) reject duplicate active slots.
+    if (err?.code === 11000) {
+      const key = err.keyPattern || err.keyValue || {};
+      if ('patient' in key) {
+        throw new AppError('You already have an appointment at this time', 409);
+      }
+      throw new AppError('This slot is already booked for this doctor', 409);
+    }
+    throw err;
+  }
 
   return sendSuccess(res, appointment, 'Appointment booked', 201);
 });
