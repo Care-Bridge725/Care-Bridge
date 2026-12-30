@@ -361,7 +361,7 @@ erDiagram
 
 Key constraints and indexes:
 - Unique indexes: `User.email`, `Specialization.name`, `DoctorProfile.user`, `Availability.doctor`, `Prescription.appointment`, `Review.appointment`.
-- Compound lookup indexes on `Appointment`: `(doctor, date, startTime)` and `(patient, date, startTime)`. Double-booking prevention (BR1/BR2) checks active statuses (`Booked`, `Confirmed`) in `bookingService` so cancelled slots are immediately rebookable.
+- Partial unique indexes on `Appointment` (BR1/BR2 race-condition safety): `uniq_active_doctor_slot` on `(doctor, date, startTime)` and `uniq_active_patient_slot` on `(patient, date, startTime)`, both with `partialFilterExpression: { status: { $in: ['Booked', 'Confirmed'] } }`. Cancelled/completed/no-show appointments are excluded, so freed slots can be rebooked immediately.
 - Embedded subdocuments: `Availability.weeklySchedule` (7 day entries) and `Availability.leaves` (leave `_id` is the subdocument id used by `DELETE /availability/leaves/:leaveId`), `User.avatar`, `DoctorProfile.license`, and `MedicalRecord.file` (Cloudinary metadata).
 
 ---
@@ -466,6 +466,30 @@ cd ../server && node --check seed.js && node --check app.js
 
 ---
 
+## Advanced (Bonus) Features
+
+CareBridge implements two focused advanced features from the assignment bonus list (Spec §16), with zero extra dependencies:
+
+### 1. Race-condition-safe double-booking prevention (partial unique indexes)
+
+- **What it does:** Prevents two concurrent requests from ever booking the same doctor slot (BR1) or creating two overlapping bookings for the same patient at the same time (BR2), even if both requests pass the application-level check at the exact same moment.
+- **How it works:**
+  - In `server/models/Appointment.js`, the two lookup indexes are defined as **partial unique indexes** (`uniq_active_doctor_slot` on `{ doctor: 1, date: 1, startTime: 1 }` and `uniq_active_patient_slot` on `{ patient: 1, date: 1, startTime: 1 }`) with `partialFilterExpression: { status: { $in: ['Booked', 'Confirmed'] } }`.
+  - Because only `Booked` and `Confirmed` documents match the partial filter, MongoDB enforces uniqueness **only among active appointments**. Cancelling, completing, or marking an appointment `NoShow` removes it from the index automatically, so that slot can be booked again immediately without any partial-index hacks or soft-delete workarounds.
+  - Application code in `bookingService.ensureNoDoubleBooking` still runs first for clean validation, and `appointmentController.create` additionally catches MongoDB `E11000` duplicate-key errors from the unique indexes and maps them to `409 Conflict` with the exact BR1 (`'This slot is already booked for this doctor'`) or BR2 (`'You already have an appointment at this time'`) message — never a generic `500`.
+  - Mongoose creates these indexes automatically (`autoIndex` is enabled by default). Running `npm run seed -- --fresh` recreates a clean database with these indexes and seeded appointments that respect them.
+
+### 2. Follow-up reminders on dashboards (from prescription `followUpDate`)
+
+- **What it does:** Surfaces upcoming follow-up appointments directly on the patient and doctor dashboards so neither side forgets a scheduled follow-up.
+- **How it works:**
+  - Prescriptions store an optional `followUpDate` (`YYYY-MM-DD`). `datePlusDaysISO` in `server/utils/timeUtils.js` computes local calendar dates in the same `YYYY-MM-DD` format, so string range comparisons are exact.
+  - `GET /api/dashboard/patient` returns `followUpReminders`: the patient's prescriptions whose `followUpDate` falls between **today and today + 14 days** (inclusive), sorted by earliest `followUpDate` (limit 5), populated with the prescribing doctor's name/specialization and appointment summary.
+  - `GET /api/dashboard/doctor` returns `followUpReminders`: the prescriptions written by that doctor (`doctor: profile._id`) with `followUpDate` in the same 14-day window, sorted ascending (limit 5), populated with the patient's name and phone (empty array when the doctor profile doesn't exist yet).
+  - The React dashboards (`PatientDashboard.jsx`, `DoctorDashboard.jsx`) render a **Follow-up reminders** card with links directly to the prescription detail page (`/prescriptions/:id`) and a friendly empty state when nothing is due. Seeded prescriptions use `followUpDate` offsets of `3–12` days so demo accounts show live reminders out of the box.
+
+---
+
 ## Screenshots and Demo Video
 
 The screenshots below were captured directly from the running React frontend connected to the seeded API (`seed.js -- --fresh`, all fictional data). The exact banner `Educational project. Not for real medical use.` appears on every screen.
@@ -539,3 +563,5 @@ AI assistance was used transparently during development. No `.env` secrets, API 
 | Seed script & demo data | OpenCode coding agent | Assisted generating realistic fictional doctor/patient schedules, past `Confirmed` appointments, and sample license metadata | Replaced placeholder license links with real reachable sample PDF URLs (`resourceType: 'raw'`), added deterministic past `Confirmed` slots at `11:00`/`11:30`/`12:00` for demoing complete/no-show/Rx/review flows, and verified seed runs cleanly with `--fresh` |
 | Postman collection & negative test suite | OpenCode coding agent | Helped design a 371-request collection covering all 49 spec routes + extras, dynamic slot pickers via `pm.sendRequest`, and 400/401/403/404/409 negative folders | Ran full Newman suites repeatedly against a freshly seeded server, fixed collection variable population (`variable` array), file-formdata `src` resolution, missing `endTime` variables, `pm.collectionVariables` scoping, and auth rate-limiter call budgeting until the full run passed with 0 failed assertions |
 | Documentation, ER diagram & deployment config | OpenCode coding agent | Helped draft README setup/deployment/Postman docs, Mermaid ER diagram, `client/vercel.json` SPA rewrite, and Express proxy/CORS settings | Cross-checked every route, status code, env variable, and model field against the actual codebase and spec, added `trust proxy` and comma-separated `CLIENT_URL` support for Render/Vercel, and verified Mermaid matches the real Mongoose schemas |
+| Bonus: Partial unique index race protection (BR1/BR2) | OpenCode coding agent | Proposed partial unique indexes with `partialFilterExpression` for active `Booked`/`Confirmed` statuses and `E11000` conflict handling | Verified MongoDB `partialFilterExpression` operator support against official docs, confirmed cancelled/completed/no-show slots remain rebookable, verified `keyPattern` patient/doctor mapping to the exact BR1/BR2 messages, and tested direct-duplicate and concurrent API booking scenarios |
+| Bonus: Follow-up reminders on dashboards | OpenCode coding agent | Helped design the 14-day `followUpDate` window queries, `datePlusDaysISO` helper, and dashboard reminder cards | Checked populated field shapes (`doctor.user`, `specialization`, `patient`) against actual schemas, verified window boundaries (excludes past and >14-day dates and other users' prescriptions), adjusted seed follow-up offsets (`3–12` days) so demo dashboards show live reminders, and confirmed client build passes |
