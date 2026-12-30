@@ -5,12 +5,20 @@ import DoctorProfile from '../models/DoctorProfile.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { AppError } from '../utils/AppError.js';
 import { paginate, sendList, sendSuccess } from '../utils/apiResponse.js';
-import { APPOINTMENT_STATUS } from '../utils/constants.js';
+import { APPOINTMENT_STATUS, ROLES } from '../utils/constants.js';
+import { assertInvolved, populateAppointment } from './appointmentController.js';
 
 const populatePrescription = (query) =>
   query
     .populate('patient', 'name email')
-    .populate({ path: 'doctor', populate: [{ path: 'user', select: 'name' }] })
+    .populate({
+      path: 'doctor',
+      select: 'user specialization qualification clinicName',
+      populate: [
+        { path: 'user', select: 'name' },
+        { path: 'specialization', select: 'name' },
+      ],
+    })
     .populate('appointment', 'date startTime status fee');
 
 const doctorProfileFor = async (userId) => DoctorProfile.findOne({ user: userId });
@@ -64,7 +72,16 @@ export const update = asyncHandler(async (req, res) => {
 export const getMy = asyncHandler(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
-  const filter = { patient: req.user._id };
+
+  let filter = { patient: req.user._id };
+  if (req.user.role === ROLES.DOCTOR) {
+    const profile = await doctorProfileFor(req.user._id);
+    if (!profile) {
+      return sendList(res, [], paginate({ page, limit, total: 0 }));
+    }
+    filter = { doctor: profile._id };
+  }
+
   const [items, total] = await Promise.all([
     populatePrescription(
       Prescription.find(filter)
@@ -88,4 +105,16 @@ export const getById = asyncHandler(async (req, res) => {
     throw new AppError('You are not allowed to view this prescription', 403);
   }
   return sendSuccess(res, prescription);
+});
+
+// Fetch the prescription for one appointment (involved patient or doctor). Returns data: null when not written yet.
+export const getForAppointment = asyncHandler(async (req, res) => {
+  const appointment = await populateAppointment(Appointment.findById(req.params.id));
+  if (!appointment) throw new AppError('Appointment not found', 404);
+  assertInvolved(appointment, req.user);
+
+  const prescription = await populatePrescription(
+    Prescription.findOne({ appointment: appointment._id }),
+  );
+  return sendSuccess(res, prescription || null);
 });

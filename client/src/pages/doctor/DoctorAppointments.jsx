@@ -14,16 +14,20 @@ const STATUS_OPTIONS = ['', 'Booked', 'Confirmed', 'Completed', 'Cancelled', 'No
 
 export default function DoctorAppointments() {
   const [view, setView] = useState('today');
+  const [date, setDate] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
 
-  const query = view === 'today'
-    ? { date: todayISO(), status, page, limit: 10 }
-    : { upcoming: true, status, page, limit: 10 };
+  const query =
+    view === 'today'
+      ? { date: todayISO(), status, page, limit: 10 }
+      : view === 'date' && date
+        ? { date, status, page, limit: 10 }
+        : { upcoming: true, status, page, limit: 10 };
 
   const { loading, data, error, reload } = useAsync(
     () => api.get(`${endpoints.appointments.doctor}${buildQuery(query)}`),
-    [view, status, page],
+    [view, date, status, page],
   );
 
   const { items, pagination } = unwrapList(data);
@@ -55,6 +59,33 @@ export default function DoctorAppointments() {
             </button>
           ))}
         </div>
+        <label className="text-sm">
+          <span className="mb-1 block font-medium text-slate-700">Date</span>
+          <input
+            type="date"
+            value={view === 'date' ? date : ''}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDate(value);
+              setView(value ? 'date' : 'upcoming');
+              setPage(1);
+            }}
+            className="rounded-lg border border-slate-300 px-3 py-2"
+          />
+        </label>
+        {view === 'date' && (
+          <button
+            type="button"
+            onClick={() => {
+              setDate('');
+              setView('upcoming');
+              setPage(1);
+            }}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+          >
+            Clear date
+          </button>
+        )}
         <label className="text-sm">
           <span className="mb-1 block font-medium text-slate-700">Status</span>
           <select

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // Try to show a nice error message from the API response.
 export const apiMessage = (error) => {
@@ -18,36 +18,46 @@ export const apiMessage = (error) => {
 
 /**
  * Load data when the component opens or when deps change.
- * Returns loading, data, error and a reload function.
+ * Returns loading, data (the Axios response), error and a reload function that refetches and updates state.
  */
 export function useAsync(fn, deps = []) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
+  const mountedRef = useRef(true);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(fn, deps);
 
   useEffect(() => {
-    let active = true;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+  const reload = useCallback(() => {
+    if (mountedRef.current) {
+      setState((prev) => ({ ...prev, loading: true, error: null }));
+    }
 
-    Promise.resolve()
+    return Promise.resolve()
       .then(run)
       .then((data) => {
-        if (active) {
-          setState({ loading: false, data: data, error: null });
+        if (mountedRef.current) {
+          setState({ loading: false, data, error: null });
         }
+        return data;
       })
       .catch((error) => {
-        if (active) {
+        if (mountedRef.current) {
           setState({ loading: false, data: null, error: apiMessage(error) });
         }
+        return null;
       });
-
-    return () => {
-      active = false;
-    };
   }, [run]);
 
-  return { ...state, reload: run, setState: setState };
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  return { ...state, reload, setState };
 }

@@ -61,9 +61,12 @@ export const doctor = asyncHandler(async (req, res) => {
 
   const today = todayISOString();
   const monthStart = firstOfMonthISOString();
-  const completedThisMonthFilter = {
+  const allCompletedFilter = {
     doctor: profile._id,
     status: APPOINTMENT_STATUS.COMPLETED,
+  };
+  const completedThisMonthFilter = {
+    ...allCompletedFilter,
     date: { $gte: monthStart },
   };
 
@@ -77,7 +80,7 @@ export const doctor = asyncHandler(async (req, res) => {
       date: { $gte: today },
     }),
     Appointment.countDocuments(completedThisMonthFilter),
-    Appointment.distinct('patient', completedThisMonthFilter),
+    Appointment.distinct('patient', allCompletedFilter),
     Appointment.aggregate([
       { $match: completedThisMonthFilter },
       { $group: { _id: null, total: { $sum: '$fee' } } },

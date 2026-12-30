@@ -5,11 +5,13 @@ import DoctorProfile from '../models/DoctorProfile.js';
 import Availability from '../models/Availability.js';
 import MedicalRecord from '../models/MedicalRecord.js';
 import Review from '../models/Review.js';
+import Appointment from '../models/Appointment.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { AppError } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/apiResponse.js';
-import { ROLES } from '../utils/constants.js';
+import { ACTIVE_APPOINTMENT_STATUSES, APPOINTMENT_STATUS, ROLES } from '../utils/constants.js';
 import { deleteFile, uploadFile } from '../services/cloudinaryService.js';
+import { recalculateDoctorRating } from '../services/ratingService.js';
 
 export const updateProfile = asyncHandler(async (req, res) => {
   const user = await User.findById(req.user._id);
@@ -102,6 +104,17 @@ export const deleteMe = asyncHandler(async (req, res) => {
   if (user.role === ROLES.DOCTOR) {
     const doctorProfile = await DoctorProfile.findOne({ user: user._id });
     if (doctorProfile) {
+      // Cancel still-active bookings so patients and shared-record locks are not left dangling.
+      await Appointment.updateMany(
+        { doctor: doctorProfile._id, status: { $in: ACTIVE_APPOINTMENT_STATUSES } },
+        {
+          $set: {
+            status: APPOINTMENT_STATUS.CANCELLED,
+            cancelledBy: user._id,
+            cancelReason: 'Doctor account deleted',
+          },
+        },
+      );
       if (doctorProfile.license?.publicId) {
         await deleteFile(doctorProfile.license.publicId, doctorProfile.license.resourceType || 'raw');
       }
@@ -111,6 +124,16 @@ export const deleteMe = asyncHandler(async (req, res) => {
   }
 
   if (user.role === ROLES.PATIENT) {
+    await Appointment.updateMany(
+      { patient: user._id, status: { $in: ACTIVE_APPOINTMENT_STATUSES } },
+      {
+        $set: {
+          status: APPOINTMENT_STATUS.CANCELLED,
+          cancelledBy: user._id,
+          cancelReason: 'Patient account deleted',
+        },
+      },
+    );
     const records = await MedicalRecord.find({ patient: user._id }).select('file');
     for (const record of records) {
       if (record.file?.publicId) {
@@ -118,7 +141,9 @@ export const deleteMe = asyncHandler(async (req, res) => {
       }
     }
     await MedicalRecord.deleteMany({ patient: user._id });
+    const reviewedDoctorIds = await Review.distinct('doctor', { patient: user._id });
     await Review.deleteMany({ patient: user._id });
+    await Promise.all(reviewedDoctorIds.map((doctorId) => recalculateDoctorRating(doctorId)));
   }
 
   await User.deleteOne({ _id: user._id });

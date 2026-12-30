@@ -19,8 +19,14 @@ export const errorHandler = (err, req, res, next) => {
   else if (err instanceof mongoose.Error.ValidationError) {
     error = new AppError(Object.values(err.errors).map((e) => e.message).join(', '), 400);
   } else if (err.name === 'MulterError') error = new AppError(err.message, 400);
-  else if (!(err instanceof AppError)) error = new AppError('Something went wrong', 500);
-  else error.isOperational = error.isOperational !== false;
+  else if (!(err instanceof AppError)) {
+    const clientStatus = err.status || err.statusCode;
+    if (clientStatus && clientStatus >= 400 && clientStatus < 500) {
+      error = new AppError(clientStatus === 413 ? 'Request body is too large' : 'Invalid request payload', clientStatus);
+    } else {
+      error = new AppError('Something went wrong', 500);
+    }
+  } else error.isOperational = error.isOperational !== false;
 
   const statusCode = error.statusCode || 500;
   res.status(statusCode).json({

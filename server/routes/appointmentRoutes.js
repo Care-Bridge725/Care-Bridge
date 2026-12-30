@@ -17,6 +17,18 @@ router.use(protect);
 router.post('/', authorize(ROLES.PATIENT), validate(appointmentValidators.create), controller.create);
 router.get('/my', authorize(ROLES.PATIENT), validate(appointmentValidators.list), controller.getMy);
 router.get('/doctor', authorize(ROLES.DOCTOR), validate(appointmentValidators.list), controller.getDoctor);
+router.get(
+  '/:id/prescription',
+  authorize(ROLES.PATIENT, ROLES.DOCTOR),
+  validate(appointmentValidators.getById),
+  prescriptionController.getForAppointment,
+);
+router.get(
+  '/:id/review',
+  authorize(ROLES.PATIENT, ROLES.DOCTOR),
+  validate(appointmentValidators.getById),
+  reviewController.getForAppointment,
+);
 
 router.get('/:id', validate(appointmentValidators.getById), controller.getById);
 router.patch('/:id/cancel', validate(appointmentValidators.cancel), controller.cancel);

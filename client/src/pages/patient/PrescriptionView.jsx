@@ -1,14 +1,17 @@
-// Developer B - clean printable prescription page.
-import { useParams } from 'react-router-dom';
+// Developer B - clean printable prescription page (patient and doctor).
+import { Link, useParams } from 'react-router-dom';
 import api from '../../api/axios.js';
 import { endpoints } from '../../api/endpoints.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useAsync } from '../../hooks/useApi.js';
+import { unwrapPayload } from '../../utils/query.js';
 import LoadingSpinner from '../../components/common/LoadingSpinner.jsx';
 import ErrorMessage from '../../components/common/ErrorMessage.jsx';
 import MedicineList from '../../components/prescriptions/MedicineList.jsx';
 
 export default function PrescriptionView() {
   const { id } = useParams();
+  const { user } = useAuth();
   const { loading, data, error, reload } = useAsync(
     () => api.get(endpoints.prescriptions.byId(id)),
     [id],
@@ -17,35 +20,60 @@ export default function PrescriptionView() {
   if (loading) return <LoadingSpinner label="Loading prescription..." />;
   if (error) return <ErrorMessage message={error} onRetry={reload} />;
 
-  const prescription = data?.data;
+  const prescription = unwrapPayload(data);
   if (!prescription) return <ErrorMessage message="Prescription not found" />;
+
+  const isDoctor = user?.role === 'doctor';
+  const appointmentId = prescription.appointment?._id || prescription.appointment;
+  const backTo = isDoctor ? '/doctor/prescriptions' : '/patient/prescriptions';
+  const visitDate = prescription.appointment?.date
+    ? String(prescription.appointment.date).slice(0, 10)
+    : new Date(prescription.createdAt).toLocaleDateString('en-IN');
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="no-print flex items-center justify-between">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-800">Prescription</h1>
+          <Link to={backTo} className="text-sm font-medium text-brand-700 hover:underline">
+            ← Back to prescriptions
+          </Link>
+          <h1 className="mt-1 text-2xl font-semibold text-slate-800">Prescription</h1>
           <p className="mt-1 text-sm text-slate-500">Educational project. Not for real medical use.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
-        >
-          Print
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {isDoctor && appointmentId && (
+            <Link
+              to={`/doctor/prescription/${appointmentId}?prescriptionId=${prescription._id}`}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Edit
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+          >
+            Print
+          </button>
+        </div>
       </div>
 
-      <article className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+      <article className="print-sheet rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
         <header className="flex flex-wrap justify-between gap-4 border-b border-slate-200 pb-5">
           <div>
             <h2 className="text-xl font-bold text-brand-700">CareBridge</h2>
             <p className="text-xs text-slate-500">Doctor Appointment and Health Records Platform</p>
+            <p className="mt-1 text-xs text-slate-500">Educational project. Not for real medical use.</p>
           </div>
           <div className="text-sm text-slate-600">
             <p>Patient: {prescription.patient?.name || '-'}</p>
             <p>Doctor: {prescription.doctor?.user?.name || prescription.doctorName || '-'}</p>
-            <p>Date: {new Date(prescription.createdAt).toLocaleDateString('en-IN')}</p>
+            {prescription.doctor?.specialization?.name && (
+              <p>Specialization: {prescription.doctor.specialization.name}</p>
+            )}
+            {prescription.doctor?.clinicName && <p>Clinic: {prescription.doctor.clinicName}</p>}
+            <p>Date: {visitDate}</p>
           </div>
         </header>
 
@@ -57,7 +85,7 @@ export default function PrescriptionView() {
         <section className="mt-6">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Medicines</h3>
           <div className="mt-2">
-            <MedicineList medicines={prescription.medicines} />
+            <MedicineList medicines={prescription.medicines || []} />
           </div>
         </section>
 
@@ -69,12 +97,12 @@ export default function PrescriptionView() {
         {prescription.followUpDate && (
           <section className="mt-6">
             <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Follow-up</h3>
-            <p className="mt-2 text-slate-800">{prescription.followUpDate}</p>
+            <p className="mt-2 text-slate-800">{String(prescription.followUpDate).slice(0, 10)}</p>
           </section>
         )}
 
         <footer className="mt-10 border-t border-slate-200 pt-4 text-xs text-slate-400">
-          Generated by CareBridge - educational project, not for real medical use.
+          Generated by CareBridge — Educational project. Not for real medical use.
         </footer>
       </article>
     </div>

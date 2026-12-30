@@ -40,11 +40,18 @@ export default function MyPrescriptions() {
             <p className="mt-1 text-sm text-slate-500">
               Doctor: {prescription.doctor?.user?.name || prescription.doctorName || '-'}
             </p>
+            {prescription.appointment?.date && (
+              <p className="mt-1 text-sm text-slate-500">
+                Visit date: {String(prescription.appointment.date).slice(0, 10)}
+              </p>
+            )}
             {prescription.followUpDate && (
-              <p className="mt-1 text-sm text-slate-500">Follow-up: {prescription.followUpDate}</p>
+              <p className="mt-1 text-sm text-slate-500">
+                Follow-up: {String(prescription.followUpDate).slice(0, 10)}
+              </p>
             )}
             <Link
-              to={`/patient/prescriptions/${prescription._id}`}
+              to={`/prescriptions/${prescription._id}`}
               className="mt-4 inline-block rounded-lg bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-100"
             >
               View and print

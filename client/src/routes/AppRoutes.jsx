@@ -23,6 +23,7 @@ import PatientProfile from '../pages/patient/PatientProfile.jsx';
 import DoctorDashboard from '../pages/doctor/DoctorDashboard.jsx';
 import DoctorAppointments from '../pages/doctor/DoctorAppointments.jsx';
 import DoctorAppointmentDetail from '../pages/doctor/DoctorAppointmentDetail.jsx';
+import DoctorPrescriptions from '../pages/doctor/DoctorPrescriptions.jsx';
 import WritePrescription from '../pages/doctor/WritePrescription.jsx';
 import EditDoctorProfile from '../pages/doctor/EditDoctorProfile.jsx';
 import AvailabilityManager from '../pages/doctor/AvailabilityManager.jsx';
@@ -46,6 +47,10 @@ export default function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route path="/profile" element={<Profile />} />
 
+        <Route element={<RoleRoute allow={[ROLES.PATIENT, ROLES.DOCTOR]} />}>
+          <Route path="/prescriptions/:id" element={<PrescriptionView />} />
+        </Route>
+
         <Route element={<RoleRoute allow={ROLES.PATIENT} />}>
           <Route path="/patient/dashboard" element={<PatientDashboard />} />
           <Route path="/patient/book/:doctorId" element={<BookAppointment />} />
@@ -62,6 +67,7 @@ export default function AppRoutes() {
           <Route path="/doctor/dashboard" element={<DoctorDashboard />} />
           <Route path="/doctor/appointments" element={<DoctorAppointments />} />
           <Route path="/doctor/appointments/:id" element={<DoctorAppointmentDetail />} />
+          <Route path="/doctor/prescriptions" element={<DoctorPrescriptions />} />
           <Route path="/doctor/prescription/:appointmentId" element={<WritePrescription />} />
           <Route path="/doctor/profile" element={<EditDoctorProfile />} />
           <Route path="/doctor/availability" element={<AvailabilityManager />} />

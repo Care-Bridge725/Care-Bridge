@@ -1,5 +1,6 @@
 // Developer B
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../../api/axios.js';
 import { endpoints } from '../../api/endpoints.js';
 import { apiMessage } from '../../hooks/useApi.js';
@@ -7,38 +8,66 @@ import { useToast } from '../../context/ToastContext.jsx';
 import MedicineList from './MedicineList.jsx';
 
 const emptyMedicine = { name: '', dosage: '', frequency: '', duration: '' };
-const emptyForm = { diagnosis: '', advice: '', followUpDate: '', medicines: [{ ...emptyMedicine }] };
+const freshForm = () => ({
+  diagnosis: '',
+  advice: '',
+  followUpDate: '',
+  medicines: [{ ...emptyMedicine }],
+});
+
+const formFromPrescription = (prescription) => ({
+  diagnosis: prescription.diagnosis || '',
+  advice: prescription.advice || '',
+  followUpDate: prescription.followUpDate ? String(prescription.followUpDate).slice(0, 10) : '',
+  medicines: prescription.medicines?.length
+    ? prescription.medicines.map((m) => ({
+        name: m.name || '',
+        dosage: m.dosage || '',
+        frequency: m.frequency || '',
+        duration: m.duration || '',
+      }))
+    : [{ ...emptyMedicine }],
+});
 
 export default function PrescriptionForm({ appointmentId, prescriptionId, onSaved }) {
   const { showToast } = useToast();
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(freshForm);
+  const [activePrescriptionId, setActivePrescriptionId] = useState(prescriptionId || null);
   const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(Boolean(prescriptionId));
+  const [loading, setLoading] = useState(true);
 
+  // Load an explicit prescriptionId, or auto-load the prescription already written for this appointment.
   useEffect(() => {
-    if (!prescriptionId) return;
     let active = true;
     setLoading(true);
-    api
-      .get(endpoints.prescriptions.byId(prescriptionId))
+
+    const request = prescriptionId
+      ? api.get(endpoints.prescriptions.byId(prescriptionId))
+      : api.get(endpoints.appointments.prescription(appointmentId));
+
+    request
       .then(({ data }) => {
         if (!active) return;
-        const prescription = data?.data || {};
-        setForm({
-          diagnosis: prescription.diagnosis || '',
-          advice: prescription.advice || '',
-          followUpDate: prescription.followUpDate || '',
-          medicines: prescription.medicines?.length ? prescription.medicines : [{ ...emptyMedicine }],
-        });
+        const prescription = data?.data || null;
+        if (prescription?._id) {
+          setForm(formFromPrescription(prescription));
+          setActivePrescriptionId(prescription._id);
+        } else {
+          setForm(freshForm());
+          setActivePrescriptionId(null);
+        }
       })
-      .catch((error) => showToast(apiMessage(error), 'error'))
+      .catch((error) => {
+        if (active) showToast(apiMessage(error), 'error');
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
+
     return () => {
       active = false;
     };
-  }, [prescriptionId, showToast]);
+  }, [appointmentId, prescriptionId, showToast]);
 
   const updateField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -51,20 +80,39 @@ export default function PrescriptionForm({ appointmentId, prescriptionId, onSave
 
   const submit = async (event) => {
     event.preventDefault();
-    const medicines = form.medicines.filter((item) => item.name.trim());
+    const medicines = form.medicines
+      .filter((item) => item.name.trim())
+      .map((item) => ({
+        name: item.name.trim(),
+        dosage: (item.dosage || '').trim(),
+        frequency: (item.frequency || '').trim(),
+        duration: (item.duration || '').trim(),
+      }));
     if (!medicines.length) {
       showToast('Add at least one medicine', 'error');
       return;
     }
+
+    const payload = {
+      diagnosis: form.diagnosis.trim(),
+      medicines,
+      advice: form.advice.trim(),
+      followUpDate: form.followUpDate || '',
+    };
+
     setBusy(true);
     try {
-      if (prescriptionId) {
-        await api.put(endpoints.prescriptions.byId(prescriptionId), { ...form, medicines });
+      let saved;
+      if (activePrescriptionId) {
+        const { data } = await api.put(endpoints.prescriptions.byId(activePrescriptionId), payload);
+        saved = data?.data;
       } else {
-        await api.post(endpoints.appointments.prescription(appointmentId), { ...form, medicines });
+        const { data } = await api.post(endpoints.appointments.prescription(appointmentId), payload);
+        saved = data?.data;
       }
-      showToast(prescriptionId ? 'Prescription updated' : 'Prescription created', 'success');
-      onSaved?.();
+      if (saved?._id) setActivePrescriptionId(saved._id);
+      showToast(activePrescriptionId ? 'Prescription updated' : 'Prescription created', 'success');
+      onSaved?.(saved);
     } catch (error) {
       showToast(apiMessage(error), 'error');
     } finally {
@@ -76,11 +124,26 @@ export default function PrescriptionForm({ appointmentId, prescriptionId, onSave
 
   return (
     <form onSubmit={submit} className="space-y-5 rounded-xl border border-slate-200 bg-white p-5">
-      <div>
-        <h2 className="text-lg font-semibold text-slate-800">
-          {prescriptionId ? 'Edit prescription' : 'Write prescription'}
-        </h2>
-        <p className="text-xs text-slate-500">Only available after the appointment is completed.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-800">
+            {activePrescriptionId ? 'Edit prescription' : 'Write prescription'}
+          </h2>
+          <p className="text-xs text-slate-500">
+            {activePrescriptionId
+              ? 'A prescription already exists for this appointment and is loaded below.'
+              : 'Only available after the appointment is completed.'}
+          </p>
+        </div>
+        {activePrescriptionId && (
+          <Link
+            to={`/prescriptions/${activePrescriptionId}`}
+            target="_blank"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-brand-700 hover:bg-brand-50"
+          >
+            Open printable view
+          </Link>
+        )}
       </div>
 
       <label className="block text-sm">
@@ -112,7 +175,7 @@ export default function PrescriptionForm({ appointmentId, prescriptionId, onSave
               {['name', 'dosage', 'frequency', 'duration'].map((key) => (
                 <input
                   key={key}
-                  value={medicine[key]}
+                  value={medicine[key] || ''}
                   onChange={(event) => updateMedicine(index, key, event.target.value)}
                   placeholder={key[0].toUpperCase() + key.slice(1)}
                   className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
@@ -168,7 +231,7 @@ export default function PrescriptionForm({ appointmentId, prescriptionId, onSave
         disabled={busy}
         className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
       >
-        {busy ? 'Saving...' : prescriptionId ? 'Update prescription' : 'Save prescription'}
+        {busy ? 'Saving...' : activePrescriptionId ? 'Update prescription' : 'Save prescription'}
       </button>
     </form>
   );

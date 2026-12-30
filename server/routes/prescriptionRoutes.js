@@ -8,7 +8,7 @@ import * as controller from '../controllers/prescriptionController.js';
 const router = Router();
 
 router.use(protect);
-router.get('/my', authorize(ROLES.PATIENT), validate(prescriptionValidators.list), controller.getMy);
+router.get('/my', authorize(ROLES.PATIENT, ROLES.DOCTOR), validate(prescriptionValidators.list), controller.getMy);
 router.get('/:id', validate(prescriptionValidators.getById), controller.getById);
 router.put('/:id', authorize(ROLES.DOCTOR), validate(prescriptionValidators.update), controller.update);
 

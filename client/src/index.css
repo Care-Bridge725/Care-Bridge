@@ -407,8 +407,26 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 @media print {
   .no-print { display: none !important; }
-  body {
-    background: #fbfcfa !important;
-    color: #344242 !important;
+  body, html.dark body {
+    background: #ffffff !important;
+    color: #1e293b !important;
   }
+  main { padding: 0 !important; max-width: none !important; }
+  .print-sheet,
+  html.dark .print-sheet {
+    background-color: #ffffff !important;
+    color: #1e293b !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+  .print-sheet h1, .print-sheet h2, .print-sheet h3,
+  .print-sheet p, .print-sheet td, .print-sheet th, .print-sheet span,
+  html.dark .print-sheet h1, html.dark .print-sheet h2, html.dark .print-sheet h3,
+  html.dark .print-sheet p, html.dark .print-sheet td, html.dark .print-sheet th, html.dark .print-sheet span {
+    color: #1e293b !important;
+  }
+  .print-sheet thead, .print-sheet .bg-slate-50, html.dark .print-sheet .bg-slate-50 {
+    background-color: #f8fafc !important;
+  }
+  .print-sheet thead th { color: #475569 !important; }
 }

@@ -1,5 +1,5 @@
 // Developer B
-import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
+import { useParams, useSearchParams, useNavigate, Link } from 'react-router-dom';
 import PrescriptionForm from '../../components/prescriptions/PrescriptionForm.jsx';
 
 export default function WritePrescription() {
@@ -11,8 +11,14 @@ export default function WritePrescription() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold text-slate-800">
-          {prescriptionId ? 'Edit prescription' : 'Write prescription'}
+        <Link
+          to={`/doctor/appointments/${appointmentId}`}
+          className="text-sm font-medium text-brand-700 hover:underline"
+        >
+          ← Back to appointment
+        </Link>
+        <h1 className="mt-2 text-2xl font-semibold text-slate-800">
+          {prescriptionId ? 'Edit prescription' : 'Prescription'}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
           Available only for completed appointments. One prescription per appointment.
