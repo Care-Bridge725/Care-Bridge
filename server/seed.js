@@ -754,7 +754,7 @@ const seed = async () => {
       diagnosis: care.diagnosis,
       medicines: care.medicines,
       advice: care.advice,
-      followUpDate: dateAt(randomInt(rng, 5, 21)),
+      followUpDate: dateAt(randomInt(rng, 3, 12)),
     });
 
     if (rng() < 0.65) {
